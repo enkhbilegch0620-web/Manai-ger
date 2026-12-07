@@ -4,23 +4,29 @@ import { useState } from "react";
 import AppHeader from "@/components/AppHeader";
 import LogoutButton from "@/components/LogoutButton";
 import { ConfirmDialog, Modal, ModalFooter } from "@/components/Modal";
-import { Avatar, Button, Card, ErrorText, Field, Tag, buttonClass } from "@/components/ui";
+import { Avatar, Button, Card, CardTitle, ErrorText, Field, Tag, buttonClass } from "@/components/ui";
 import { ROLE_NAMES } from "@/lib/mock-data";
-import { useAdmin, type AdminFamily, type AdminMember } from "./useAdmin";
+import { STATS_DAYS, useAdmin, type AdminFamily, type AdminMember, type AdminStats } from "./useAdmin";
 
 type Dialog =
   | { kind: "name" }
   | { kind: "family" }
   | { kind: "member"; family: AdminFamily }
+  | { kind: "role"; member: AdminMember }
   | { kind: "pin"; member: AdminMember }
   | { kind: "delete"; member: AdminMember }
   | null;
 
-// Админ (UC08, UC09, UC12, UC13): гэр бүл нэмэх, гишүүн үүсгэх, PIN шинэчлэх, бүртгэл устгах.
+const otherRole = (m: AdminMember) => (m.role === "parent" ? "child" : "parent");
+
+/** "19 / 26 ажил (73%)" */
+const doneText = (s?: AdminStats) => (s && s.completionPct !== null ? `${s.done} / ${s.expected} ажил (${s.completionPct}%)` : "хийх ажил байгаагүй");
+
+// Админ (UC08, UC09, UC12, UC13): гэр бүл нэмэх, гишүүн үүсгэх, үүрэг солих, PIN шинэчлэх, бүртгэл устгах, статистик.
 // Дизайн: prototype/index.html-ийн «Админ» дэлгэц, wireframe 13–16.
 export default function AdminView() {
   const admin = useAdmin();
-  const { me, families, loading, error } = admin;
+  const { me, families, loading, error, stats } = admin;
   const [dialog, setDialog] = useState<Dialog>(null);
   const close = () => setDialog(null);
   const memberCount = admin.members.length;
@@ -57,6 +63,22 @@ export default function AdminView() {
           </div>
         </Card>
 
+        {!loading && (
+          <Card>
+            <CardTitle eyebrow="Статистик" title={`Сүүлийн ${STATS_DAYS} хоног`} />
+            {stats ? (
+              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-soft pt-4 sm:grid-cols-4">
+                <Stat label="Ажлын гүйцэтгэл" value={stats.total.completionPct === null ? "—" : `${stats.total.completionPct}%`} note={stats.total.completionPct === null ? "хийх ажил байгаагүй" : `${stats.total.done} / ${stats.total.expected} хийсэн`} />
+                <Stat label="Гэрийн ажил" value={stats.total.chores} note="нийт бүртгэлтэй" />
+                <Stat label="Захиалга" value={stats.total.shoppingPending} note="одоо аваагүй" />
+                <Stat label="PIN үүсгээгүй" value={admin.members.filter((m) => !m.hasPin).length} note="анх нэвтрээгүй эсвэл шинэчилсэн" />
+              </dl>
+            ) : (
+              <p className="mt-2 text-muted">Статистикийг уншиж чадсангүй.</p>
+            )}
+          </Card>
+        )}
+
         <div>
           <Button type="button" onClick={() => setDialog({ kind: "family" })}>
             + Гэр бүл нэмэх
@@ -80,6 +102,11 @@ export default function AdminView() {
                   <div>
                     <div className="text-[11px] font-bold uppercase tracking-wide text-muted">Гэр бүл</div>
                     <h2 className="mt-0.5 text-[19px] font-bold">{f.name}</h2>
+                    {stats && (
+                      <p className="mt-0.5 text-[13px] text-muted">
+                        Сүүлийн {STATS_DAYS} хоногт: {doneText(stats.byFamily[f.id])}
+                      </p>
+                    )}
                   </div>
                   <Button variant="secondary" type="button" className="h-9 px-3 text-[13px]" onClick={() => setDialog({ kind: "member", family: f })}>
                     + Гишүүн үүсгэх
@@ -100,6 +127,9 @@ export default function AdminView() {
                         </div>
                       </div>
                       <div className="flex gap-4">
+                        <button type="button" onClick={() => setDialog({ kind: "role", member: m })} className="text-[13px] font-semibold hover:underline">
+                          Үүрэг солих
+                        </button>
                         <button
                           type="button"
                           disabled={!m.hasPin}
@@ -124,6 +154,22 @@ export default function AdminView() {
       {dialog?.kind === "name" && <NameDialog current={me.name} onSave={admin.rename} onClose={close} />}
       {dialog?.kind === "family" && <FamilyDialog onSave={admin.addFamily} onClose={close} />}
       {dialog?.kind === "member" && <MemberDialog family={dialog.family} onSave={admin.createMember} onClose={close} />}
+      {dialog?.kind === "role" && (
+        <Modal title="Үүрэг солих уу?" onClose={close} size="sm">
+          <p className="text-muted">
+            {dialog.member.name}: {ROLE_NAMES[dialog.member.role]} → {ROLE_NAMES[otherRole(dialog.member)]}.{" "}
+            {otherRole(dialog.member) === "parent" ? "Гэрийн ажил өгөх, засах, устгах эрхтэй болно." : "Гэрийн ажил өгөх, засах, устгах эрхгүй болно."}
+          </p>
+          <ModalFooter
+            onCancel={close}
+            submitLabel="Солих"
+            onSubmit={() => {
+              admin.setRole(dialog.member.id, otherRole(dialog.member));
+              close();
+            }}
+          />
+        </Modal>
+      )}
       {dialog?.kind === "pin" && (
         <ConfirmDialog
           title="PIN шинэчлэх үү?"
@@ -142,6 +188,18 @@ export default function AdminView() {
         />
       )}
     </>
+  );
+}
+
+function Stat({ label, value, note }: { label: string; value: string | number; note: string }) {
+  return (
+    <div>
+      <dt className="text-[13px] font-semibold">{label}</dt>
+      <dd>
+        <span className="block text-[26px] leading-tight font-extrabold">{value}</span>
+        <span className="text-[13px] text-muted">{note}</span>
+      </dd>
+    </div>
   );
 }
 
@@ -178,6 +236,7 @@ function FamilyDialog({ onSave, onClose }: { onSave: (name: string) => Promise<s
         noValidate
         onSubmit={async (e) => {
           e.preventDefault();
+          if (busy) return; // хоёр дарахад хоёр удаа нэмэхгүй
           setBusy(true);
           const err = await onSave(String(new FormData(e.currentTarget).get("name") ?? ""));
           setBusy(false);
@@ -214,6 +273,7 @@ function MemberDialog({
         className="flex flex-col gap-4"
         onSubmit={async (e) => {
           e.preventDefault();
+          if (busy) return;
           const data = new FormData(e.currentTarget);
           setBusy(true);
           const err = await onSave({
