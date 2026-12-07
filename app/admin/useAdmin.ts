@@ -4,24 +4,28 @@
 //   • Жишээ горим  — lib/mock-data.ts-ийн гэр бүл, гишүүдээр, хуудсан дээр л өөрчлөгдөнө.
 //   • Supabase горим — гэр бүл, гишүүдийг уншина (RLS: админ бүгдийг харна).
 //     Гэр бүл нэмэх, өөрийн нэр солих нь шууд Supabase руу бичнэ.
-//     Гишүүн үүсгэх, PIN шинэчлэх, бүртгэл устгах нь service_role шаарддаг тул
-//     сервер дээр хийгдэнэ — TODO(Гишүүн 3): app/admin/actions.ts-д server action бичиж холбоно
-//     (supabase/README.md-ийн «Админы үйлдлүүд» хэсэг).
+//     Гишүүн үүсгэх, үүрэг солих, PIN шинэчлэх, бүртгэл устгах, статистик нь lib/db/admin.ts-ийн
+//     RPC-ээр (supabase/12_week4_admin.sql). Админ эсэхийг өгөгдлийн сан өөрөө шалгана.
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { USE_MOCK } from "@/lib/auth-shared";
+import * as adminDb from "@/lib/db/admin";
 import * as db from "@/lib/db/queries";
-import { families as mockFamilies, members as mockMembers, type Role } from "@/lib/mock-data";
+import { chores as mockChores, families as mockFamilies, members as mockMembers, shopping as mockShopping, type Role } from "@/lib/mock-data";
 import { createClient } from "@/lib/supabase/client";
 
 export type AdminFamily = { id: number; name: string };
 export type AdminMember = { id: string; username: string; name: string; role: Role; familyId: number | null; hasPin: boolean };
 export type NewMember = { familyId: number; username: string; name: string; role: "parent" | "child" };
 
+/** Сүүлийн STATS_DAYS өдрийн гүйцэтгэл. completionPct: хийх ажил байгаагүй бол null. */
+export type AdminStats = Pick<adminDb.AdminOverview, "chores" | "expected" | "done" | "completionPct" | "shoppingPending">;
+type Stats = { total: AdminStats; byFamily: Record<number, AdminStats> };
+
+export const STATS_DAYS = 7;
 export const USERNAME_RE = /^[a-z0-9_.]{3,30}$/;
 
-const NOT_CONNECTED = "Энэ үйлдэл сервертэй хараахан холбогдоогүй байна (4-р долоо хоног · Гишүүн 3).";
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -29,6 +33,22 @@ const mockAdmin = mockMembers.find((m) => m.role === "admin")!;
 const toAdminMember = (m: (typeof mockMembers)[number]): AdminMember => ({
   id: String(m.id), username: m.username, name: m.name, role: m.role, familyId: m.familyId, hasPin: m.hasPin,
 });
+
+// Жишээ горимын статистик: жишээ ажил, захиалга бүгд 1-р гэр бүлийнх. Хийсэн тоо (19) нь зохиомол.
+const mockExpected = mockChores.reduce((n, c) => n + (c.mode === "daily" ? STATS_DAYS : c.mode === "weekly" ? c.days.length : 0), 0);
+const mockTotal: AdminStats = {
+  chores: mockChores.length,
+  expected: mockExpected,
+  done: 19,
+  completionPct: Math.round((100 * 19) / mockExpected),
+  shoppingPending: mockShopping.filter((s) => !s.got).length,
+};
+const mockStats: Stats = { total: mockTotal, byFamily: { 1: mockTotal } };
+
+async function loadStats(client: ReturnType<typeof createClient>): Promise<Stats> {
+  const [total, perFamily] = await Promise.all([adminDb.getAdminOverview(client, STATS_DAYS), adminDb.getFamilyStats(client, STATS_DAYS)]);
+  return { total, byFamily: Object.fromEntries(perFamily.map((s) => [s.familyId, s])) };
+}
 
 export function useAdmin() {
   const live = !USE_MOCK;
@@ -39,6 +59,8 @@ export function useAdmin() {
   const [me, setMe] = useState<AdminMember>(live ? { id: "", username: "", name: "", role: "admin", familyId: null, hasPin: true } : toAdminMember(mockAdmin));
   const [families, setFamilies] = useState<AdminFamily[]>(live ? [] : mockFamilies);
   const [members, setMembers] = useState<AdminMember[]>(live ? [] : mockMembers.filter((m) => m.role !== "admin").map(toAdminMember));
+  /** null: ачаалж байгаа эсвэл уншиж чадаагүй */
+  const [stats, setStats] = useState<Stats | null>(live ? null : mockStats);
   const [loading, setLoading] = useState(live);
   const [error, setError] = useState("");
 
@@ -48,9 +70,10 @@ export function useAdmin() {
       const self = await db.getMe(client);
       if (!self) return router.replace("/login");
       if (self.role !== "admin") return router.replace("/");
-      const [fam, prof] = await Promise.all([
+      const [fam, prof, nextStats] = await Promise.all([
         client.from("families").select("id, name").order("name"),
         client.from("profiles").select("id, username, name, role, family_id, pin_set").order("name"),
+        loadStats(client).catch(() => null), // статистик унасан ч гэр бүл, гишүүдийг харуулна
       ]);
       if (fam.error) throw new db.DbError(fam.error.message, fam.error.code);
       if (prof.error) throw new db.DbError(prof.error.message, prof.error.code);
@@ -61,6 +84,7 @@ export function useAdmin() {
       setMe(all.find((m) => m.id === self.id) ?? { id: self.id, username: self.username, name: self.name, role: "admin", familyId: null, hasPin: true });
       setFamilies(fam.data as AdminFamily[]);
       setMembers(all.filter((m) => m.role !== "admin"));
+      setStats(nextStats);
     } catch (e) {
       setError(message(e));
     } finally {
@@ -73,21 +97,27 @@ export function useAdmin() {
     if (live) void (sbRef.current ??= createClient()).auth.getSession().then(() => reload());
   }, [live, reload]);
 
-  /** Supabase руу бичээд дахин уншина. Алдааг дээд талд харуулна. Амжилттай бол true. */
-  async function run(op: () => Promise<unknown>) {
+  /** Supabase руу бичээд дахин уншина. Алдааны мессеж буцаана (хоосон бол амжилттай). */
+  async function write(op: () => Promise<unknown>): Promise<string> {
+    let err = "";
     try {
       await op();
-      return true;
     } catch (e) {
-      setError(message(e));
-      return false;
-    } finally {
-      await reload();
+      err = message(e);
     }
+    await reload();
+    return err;
+  }
+
+  /** Цонхгүй үйлдэл: алдааг хуудасны дээд талд харуулна. */
+  async function run(op: () => Promise<unknown>) {
+    setError("");
+    const err = await write(op);
+    if (err) setError(err);
   }
 
   return {
-    live, loading, error, me, families, members,
+    live, loading, error, me, families, members, stats,
     clearError: () => setError(""),
     membersOf: (familyId: number) => members.filter((m) => m.familyId === familyId),
 
@@ -100,11 +130,10 @@ export function useAdmin() {
         setFamilies((prev) => [...prev, { id: Math.max(0, ...prev.map((f) => f.id)) + 1, name: n }]);
         return "";
       }
-      const ok = await run(async () => {
+      return write(async () => {
         const res = await sb().from("families").insert({ name: n });
-        if (res.error) throw new db.DbError(res.error.message, res.error.code);
+        if (res.error) throw new Error(res.error.code === "23505" ? "Ийм нэртэй гэр бүл бүртгэлтэй байна" : "Гэр бүл нэмж чадсангүй");
       });
-      return ok ? "" : "Гэр бүл нэмж чадсангүй";
     },
 
     /** Гишүүн үүсгэх (PIN-гүй үүснэ, анх нэвтрэхдээ өөрөө үүсгэнэ). */
@@ -113,21 +142,27 @@ export function useAdmin() {
       if (!m.name.trim()) return "Нэрийг оруулна уу";
       if (!USERNAME_RE.test(username)) return "Нэвтрэх нэр 3–30 тэмдэгт: жижиг латин үсэг, тоо, _ эсвэл .";
       if (members.some((x) => x.username === username) || me.username === username) return "Ийм нэвтрэх нэр бүртгэлтэй байна";
-      if (live) return NOT_CONNECTED;
+      if (live) return write(() => adminDb.createMember(sb(), { familyId: m.familyId, username, name: m.name.trim(), role: m.role }));
       setMembers((prev) => [...prev, { id: `new-${Date.now()}`, username, name: m.name.trim(), role: m.role, familyId: m.familyId, hasPin: false }]);
       return "";
     },
 
+    /** Эцэг эх ↔ сурагч. */
+    setRole(id: string, role: "parent" | "child") {
+      if (live) return void run(() => adminDb.setMemberRole(sb(), id, role));
+      setMembers((prev) => prev.map((m) => (m.id === id ? { ...m, role } : m)));
+    },
+
     /** PIN-ийг арилгана: дараа нэвтрэхдээ шинээр үүсгэнэ. */
     resetPin(id: string) {
-      if (live) return setError(NOT_CONNECTED);
+      if (live) return void run(() => adminDb.resetMemberPin(sb(), id));
       setMembers((prev) => prev.map((m) => (m.id === id ? { ...m, hasPin: false } : m)));
     },
 
     /** Бүртгэл устгах (хуваарь, төлөвлөгөөний хамт). */
     deleteMember(id: string) {
       if (id === me.id) return setError("Өөрийн бүртгэлийг устгах боломжгүй");
-      if (live) return setError(NOT_CONNECTED);
+      if (live) return void run(() => adminDb.deleteMember(sb(), id));
       setMembers((prev) => prev.filter((m) => m.id !== id));
     },
 
