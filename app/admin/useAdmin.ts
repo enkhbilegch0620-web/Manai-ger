@@ -2,26 +2,36 @@
 
 // Админ хуудасны өгөгдөл (4-р долоо хоног).
 //   • Жишээ горим  — lib/mock-data.ts-ийн гэр бүл, гишүүдээр, хуудсан дээр л өөрчлөгдөнө.
-//   • Supabase горим — гэр бүл, гишүүдийг уншина (RLS: админ бүгдийг харна).
+//   • Supabase горим — гэр бүл, гишүүд, статистикийг уншина (RLS: админ бүгдийг харна).
 //     Гэр бүл нэмэх, өөрийн нэр солих нь шууд Supabase руу бичнэ.
-//     Гишүүн үүсгэх, PIN шинэчлэх, бүртгэл устгах нь service_role шаарддаг тул
-//     сервер дээр хийгдэнэ — TODO(Гишүүн 3): app/admin/actions.ts-д server action бичиж холбоно
-//     (supabase/README.md-ийн «Админы үйлдлүүд» хэсэг).
+//     Гишүүн үүсгэх, үүрэг солих, PIN шинэчлэх, бүртгэл устгах нь lib/db/admin.ts-ийн
+//     RPC-уудаар хийгдэнэ (4-р долоо хоног · Гишүүн 3, SQL нь Гишүүн 2-ын 12_week4_admin.sql).
+//     Эдгээр функц SECURITY DEFINER бөгөөд дуудаж буй хүн админ эсэхийг Supabase дээр
+//     шалгадаг тул service_role түлхүүр, server action шаардахгүй.
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { USE_MOCK } from "@/lib/auth-shared";
+import {
+  createMember as dbCreateMember, deleteMember as dbDeleteMember, getAdminOverview, getFamilyStats,
+  resetMemberPin, setMemberRole, type AdminOverview, type FamilyStats,
+} from "@/lib/db/admin";
 import * as db from "@/lib/db/queries";
-import { families as mockFamilies, members as mockMembers, type Role } from "@/lib/mock-data";
+import {
+  chores as mockChores, families as mockFamilies, members as mockMembers, shopping as mockShopping, type Role,
+} from "@/lib/mock-data";
 import { createClient } from "@/lib/supabase/client";
 
 export type AdminFamily = { id: number; name: string };
 export type AdminMember = { id: string; username: string; name: string; role: Role; familyId: number | null; hasPin: boolean };
 export type NewMember = { familyId: number; username: string; name: string; role: "parent" | "child" };
+export type { AdminOverview, FamilyStats };
 
 export const USERNAME_RE = /^[a-z0-9_.]{3,30}$/;
 
-const NOT_CONNECTED = "Энэ үйлдэл сервертэй хараахан холбогдоогүй байна (4-р долоо хоног · Гишүүн 3).";
+/** Статистикийн хугацаа: сүүлийн 7 хоног */
+export const STATS_DAYS = 7;
+
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -29,6 +39,21 @@ const mockAdmin = mockMembers.find((m) => m.role === "admin")!;
 const toAdminMember = (m: (typeof mockMembers)[number]): AdminMember => ({
   id: String(m.id), username: m.username, name: m.name, role: m.role, familyId: m.familyId, hasPin: m.hasPin,
 });
+
+/**
+ * Жишээ горимын статистик: гишүүдийн тоог жагсаалтаас тоолно.
+ * Ажлын гүйцэтгэл өдөр бүрийн тэмдэглэл шаарддаг тул зөвхөн Supabase горимд тооцогдоно (null).
+ */
+function mockOverview(families: AdminFamily[], members: AdminMember[]): AdminOverview {
+  const count = (role: Role) => members.filter((m) => m.role === role).length;
+  return {
+    families: families.length, parents: count("parent"), children: count("child"), admins: 1,
+    withoutPin: members.filter((m) => !m.hasPin).length, chores: mockChores.length,
+    expected: 0, done: 0, completionPct: null,
+    shoppingPending: mockShopping.filter((s) => !s.got).length, shoppingGot: mockShopping.filter((s) => s.got).length,
+    photos: 0,
+  };
+}
 
 export function useAdmin() {
   const live = !USE_MOCK;
@@ -41,6 +66,8 @@ export function useAdmin() {
   const [members, setMembers] = useState<AdminMember[]>(live ? [] : mockMembers.filter((m) => m.role !== "admin").map(toAdminMember));
   const [loading, setLoading] = useState(live);
   const [error, setError] = useState("");
+  const [liveOverview, setLiveOverview] = useState<AdminOverview | null>(null);
+  const [familyStats, setFamilyStats] = useState<Record<number, FamilyStats>>({});
 
   const reload = useCallback(async () => {
     const client = (sbRef.current ??= createClient());
@@ -61,6 +88,15 @@ export function useAdmin() {
       setMe(all.find((m) => m.id === self.id) ?? { id: self.id, username: self.username, name: self.name, role: "admin", familyId: null, hasPin: true });
       setFamilies(fam.data as AdminFamily[]);
       setMembers(all.filter((m) => m.role !== "admin"));
+
+      // Статистик (12_week4_admin.sql). Амжилтгүй болсон ч гэр бүл, гишүүдийн жагсаалт харагдсаар байна.
+      try {
+        const [overview, perFamily] = await Promise.all([getAdminOverview(client, STATS_DAYS), getFamilyStats(client, STATS_DAYS)]);
+        setLiveOverview(overview);
+        setFamilyStats(Object.fromEntries(perFamily.map((s) => [s.familyId, s])));
+      } catch (e) {
+        setError(`Статистик уншиж чадсангүй: ${message(e)}`);
+      }
     } catch (e) {
       setError(message(e));
     } finally {
@@ -88,6 +124,10 @@ export function useAdmin() {
 
   return {
     live, loading, error, me, families, members,
+    /** Нийт тойм (жишээ горимд жагсаалтаас тоолсон) */
+    overview: live ? liveOverview : mockOverview(families, members),
+    /** Гэр бүл тус бүрийн статистик (зөвхөн Supabase горимд) */
+    statsOf: (familyId: number): FamilyStats | null => familyStats[familyId] ?? null,
     clearError: () => setError(""),
     membersOf: (familyId: number) => members.filter((m) => m.familyId === familyId),
 
@@ -107,28 +147,53 @@ export function useAdmin() {
       return ok ? "" : "Гэр бүл нэмж чадсангүй";
     },
 
-    /** Гишүүн үүсгэх (PIN-гүй үүснэ, анх нэвтрэхдээ өөрөө үүсгэнэ). */
+    /** Гишүүн үүсгэх (UC09). PIN-гүй үүснэ, анх нэвтрэхдээ өөрөө үүсгэнэ. Алдааг цонхон дотор харуулна. */
     async createMember(m: NewMember): Promise<string> {
       const username = m.username.trim().toLowerCase();
-      if (!m.name.trim()) return "Нэрийг оруулна уу";
+      const name = m.name.trim();
+      if (!name) return "Нэрийг оруулна уу";
       if (!USERNAME_RE.test(username)) return "Нэвтрэх нэр 3–30 тэмдэгт: жижиг латин үсэг, тоо, _ эсвэл .";
       if (members.some((x) => x.username === username) || me.username === username) return "Ийм нэвтрэх нэр бүртгэлтэй байна";
-      if (live) return NOT_CONNECTED;
-      setMembers((prev) => [...prev, { id: `new-${Date.now()}`, username, name: m.name.trim(), role: m.role, familyId: m.familyId, hasPin: false }]);
-      return "";
+      if (!live) {
+        setMembers((prev) => [...prev, { id: `new-${Date.now()}`, username, name, role: m.role, familyId: m.familyId, hasPin: false }]);
+        return "";
+      }
+      try {
+        // Давхардал, эрхийг Supabase дахин шалгана (жишээ нь өөр админ яг одоо ижил нэр үүсгэсэн бол)
+        await dbCreateMember(sb(), { familyId: m.familyId, username, name, role: m.role });
+        await reload();
+        return "";
+      } catch (e) {
+        return message(e);
+      }
     },
 
-    /** PIN-ийг арилгана: дараа нэвтрэхдээ шинээр үүсгэнэ. */
+    /** Үүрэг солих: эцэг эх ↔ сурагч. Админы үүргийг өөрчлөхгүй. */
+    setRole(id: string, role: "parent" | "child") {
+      if (!live) {
+        setMembers((prev) => prev.map((m) => (m.id === id ? { ...m, role } : m)));
+        return;
+      }
+      void run(() => setMemberRole(sb(), id, role));
+    },
+
+    /** PIN шинэчлэх (UC12): PIN арилж, бүх төхөөрөмжөөс гарна. Дараа нэвтрэхдээ шинээр үүсгэнэ. */
     resetPin(id: string) {
-      if (live) return setError(NOT_CONNECTED);
-      setMembers((prev) => prev.map((m) => (m.id === id ? { ...m, hasPin: false } : m)));
+      if (!live) {
+        setMembers((prev) => prev.map((m) => (m.id === id ? { ...m, hasPin: false } : m)));
+        return;
+      }
+      void run(() => resetMemberPin(sb(), id));
     },
 
-    /** Бүртгэл устгах (хуваарь, төлөвлөгөөний хамт). */
+    /** Бүртгэл устгах (UC13): хуваарь, төлөвлөгөөний хамт, профайлын зураг Storage-оос устна. */
     deleteMember(id: string) {
       if (id === me.id) return setError("Өөрийн бүртгэлийг устгах боломжгүй");
-      if (live) return setError(NOT_CONNECTED);
-      setMembers((prev) => prev.filter((m) => m.id !== id));
+      if (!live) {
+        setMembers((prev) => prev.filter((m) => m.id !== id));
+        return;
+      }
+      void run(() => dbDeleteMember(sb(), id));
     },
 
     rename(name: string) {

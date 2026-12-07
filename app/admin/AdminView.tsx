@@ -6,21 +6,25 @@ import LogoutButton from "@/components/LogoutButton";
 import { ConfirmDialog, Modal, ModalFooter } from "@/components/Modal";
 import { Avatar, Button, Card, ErrorText, Field, Tag, buttonClass } from "@/components/ui";
 import { ROLE_NAMES } from "@/lib/mock-data";
-import { useAdmin, type AdminFamily, type AdminMember } from "./useAdmin";
+import { STATS_DAYS, useAdmin, type AdminFamily, type AdminMember, type AdminOverview, type FamilyStats } from "./useAdmin";
 
 type Dialog =
   | { kind: "name" }
   | { kind: "family" }
   | { kind: "member"; family: AdminFamily }
+  | { kind: "role"; member: AdminMember }
   | { kind: "pin"; member: AdminMember }
   | { kind: "delete"; member: AdminMember }
   | null;
 
-// Админ (UC08, UC09, UC12, UC13): гэр бүл нэмэх, гишүүн үүсгэх, PIN шинэчлэх, бүртгэл устгах.
-// Дизайн: prototype/index.html-ийн «Админ» дэлгэц, wireframe 13–16.
+const otherRole = (m: AdminMember): "parent" | "child" => (m.role === "parent" ? "child" : "parent");
+
+// Админ (UC08, UC09, UC12, UC13): гэр бүл нэмэх, гишүүн үүсгэх, үүрэг солих, PIN шинэчлэх, бүртгэл устгах, статистик.
+// Дизайн: prototype/index.html-ийн «Админ» дэлгэц, wireframe 13–16 (Гишүүн 1).
+// Supabase-тэй холболт, статистик: 4-р долоо хоног · Гишүүн 3.
 export default function AdminView() {
   const admin = useAdmin();
-  const { me, families, loading, error } = admin;
+  const { me, families, loading, error, overview } = admin;
   const [dialog, setDialog] = useState<Dialog>(null);
   const close = () => setDialog(null);
   const memberCount = admin.members.length;
@@ -57,6 +61,8 @@ export default function AdminView() {
           </div>
         </Card>
 
+        {!loading && overview && <OverviewCard o={overview} live={admin.live} />}
+
         <div>
           <Button type="button" onClick={() => setDialog({ kind: "family" })}>
             + Гэр бүл нэмэх
@@ -74,12 +80,14 @@ export default function AdminView() {
         ) : (
           families.map((f) => {
             const list = admin.membersOf(f.id);
+            const stats = admin.statsOf(f.id);
             return (
               <Card key={f.id}>
                 <div className="flex flex-wrap items-start justify-between gap-3 pb-3">
                   <div>
                     <div className="text-[11px] font-bold uppercase tracking-wide text-muted">Гэр бүл</div>
                     <h2 className="mt-0.5 text-[19px] font-bold">{f.name}</h2>
+                    {stats && <FamilyStatsLine s={stats} />}
                   </div>
                   <Button variant="secondary" type="button" className="h-9 px-3 text-[13px]" onClick={() => setDialog({ kind: "member", family: f })}>
                     + Гишүүн үүсгэх
@@ -100,6 +108,9 @@ export default function AdminView() {
                         </div>
                       </div>
                       <div className="flex gap-4">
+                        <button type="button" onClick={() => setDialog({ kind: "role", member: m })} className="text-[13px] font-semibold hover:underline">
+                          {ROLE_NAMES[otherRole(m)]} болгох
+                        </button>
                         <button
                           type="button"
                           disabled={!m.hasPin}
@@ -124,10 +135,21 @@ export default function AdminView() {
       {dialog?.kind === "name" && <NameDialog current={me.name} onSave={admin.rename} onClose={close} />}
       {dialog?.kind === "family" && <FamilyDialog onSave={admin.addFamily} onClose={close} />}
       {dialog?.kind === "member" && <MemberDialog family={dialog.family} onSave={admin.createMember} onClose={close} />}
+      {dialog?.kind === "role" && (
+        <ConfirmDialog
+          title="Үүрэг солих уу?"
+          text={`${dialog.member.name} «${ROLE_NAMES[dialog.member.role]}»-аас «${ROLE_NAMES[otherRole(dialog.member)]}» болно. ${
+            otherRole(dialog.member) === "parent" ? "Гэрийн ажил өгөх, засах, устгах эрхтэй болно." : "Гэрийн ажил өгөх, засах эрхгүй болно."
+          }`}
+          confirmLabel="Солих"
+          onConfirm={() => admin.setRole(dialog.member.id, otherRole(dialog.member))}
+          onClose={close}
+        />
+      )}
       {dialog?.kind === "pin" && (
         <ConfirmDialog
           title="PIN шинэчлэх үү?"
-          text={`${dialog.member.name}-ийн PIN код арилна. Дараа нэвтрэхдээ шинээр үүсгэнэ.`}
+          text={`${dialog.member.name}-ийн PIN код арилж, бүх төхөөрөмжөөс гарна. Дараа нэвтрэхдээ шинээр үүсгэнэ.`}
           confirmLabel="Арилгах"
           onConfirm={() => admin.resetPin(dialog.member.id)}
           onClose={close}
@@ -143,6 +165,50 @@ export default function AdminView() {
       )}
     </>
   );
+}
+
+/** «92%» эсвэл ажилгүй бол «—» */
+const pct = (v: number | null) => (v === null ? "—" : `${Math.round(v)}%`);
+
+/** «2026-12-05» → «12/05» */
+const shortDate = (iso: string) => `${iso.slice(5, 7)}/${iso.slice(8, 10)}`;
+
+// Админ гэр бүлийн ажил, захиалгыг шууд харахгүй (Дүрэм 7) — зөвхөн нэгтгэсэн тоо (12_week4_admin.sql).
+function OverviewCard({ o, live }: { o: AdminOverview; live: boolean }) {
+  const tiles: { label: string; value: string; sub?: string }[] = [
+    { label: "Гэр бүл", value: String(o.families) },
+    { label: "Гишүүд", value: String(o.parents + o.children), sub: `${o.parents} эцэг эх · ${o.children} сурагч` },
+    { label: "PIN үүсгээгүй", value: String(o.withoutPin), sub: "анх нэвтрээгүй" },
+    {
+      label: `Ажлын гүйцэтгэл · ${STATS_DAYS} хоног`,
+      value: pct(o.completionPct),
+      sub: live ? `${o.done} / ${o.expected} ажил` : "Supabase холбогдсон үед",
+    },
+    { label: "Захиалга", value: String(o.shoppingPending), sub: `аваагүй · ${o.shoppingGot} авсан` },
+  ];
+  return (
+    <Card>
+      <div className="text-[11px] font-bold uppercase tracking-wide text-muted">Статистик</div>
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-5">
+        {tiles.map((t) => (
+          <div key={t.label}>
+            <dt className="text-[12px] font-semibold text-muted">{t.label}</dt>
+            <dd className="text-[24px] font-extrabold leading-tight">{t.value}</dd>
+            {t.sub && <dd className="text-[12px] text-muted">{t.sub}</dd>}
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
+
+function FamilyStatsLine({ s }: { s: FamilyStats }) {
+  const parts = [
+    s.expected > 0 ? `${STATS_DAYS} хоногт ${s.done}/${s.expected} ажил (${pct(s.completionPct)})` : `${s.chores} ажил`,
+    `${s.shoppingPending} захиалга хүлээгдэж байна`,
+    s.lastActivity ? `сүүлд идэвхтэй ${shortDate(s.lastActivity)}` : "идэвх алга",
+  ];
+  return <p className="mt-1 text-[13px] text-muted">{parts.join(" · ")}</p>;
 }
 
 function NameDialog({ current, onSave, onClose }: { current: string; onSave: (name: string) => void; onClose: () => void }) {
