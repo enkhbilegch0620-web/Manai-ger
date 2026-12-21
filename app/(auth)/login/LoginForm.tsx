@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import Logo from "@/components/Logo";
 import { Button, ErrorText, inputClass } from "@/components/ui";
 import { checkName, createPin, login, type Role } from "@/lib/auth-api";
 import { PIN_RE, USE_MOCK } from "@/lib/auth-shared";
@@ -98,6 +99,7 @@ export default function LoginForm() {
   return (
     <div className="flex flex-col gap-4">
       <div className="mb-2 text-center">
+        <Logo className="mx-auto mb-3 size-14" />
         <h1 className="text-3xl font-extrabold">Манай гэр</h1>
         <p className="mt-1 text-muted">
           {step === "name" && "Админаас авсан нэрээрээ нэвтэрнэ үү."}

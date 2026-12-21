@@ -29,6 +29,7 @@ import {
   type DaySchedule, type Chore, type ShoppingItem,
 } from "@/lib/mock-data";
 import { userMessage } from "@/lib/errors";
+import { sampleHistory, type DoneMap } from "@/lib/report";
 import { createClient } from "@/lib/supabase/client";
 import { addDays, offsetFromISO, toISODate } from "@/lib/useToday";
 
@@ -99,6 +100,8 @@ type Store = {
   findChores: (f: ChoreFilter) => Promise<Set<number>>;
   /** Шүүлтүүрт тохирох захиалгын id-ууд */
   findItems: (f: ShopFilter) => Promise<Set<number>>;
+  /** Хоёр өдрийн хооронд (өнөөдрөөс хэд хоногийн зайтай) хийсэн бүх ажил — 7 хоногийн тайланд */
+  loadDone: (from: number, to: number) => Promise<DoneMap>;
 };
 
 const StoreContext = createContext<Store | null>(null);
@@ -288,6 +291,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           mode: c.mode,
           days: c.weekdays,
           onceOffset: c.onceDate ? (offsetFromISO(c.onceDate, today) ?? undefined) : undefined,
+          createdOffset: offsetFromISO(toISODate(new Date(c.createdAt)), today) ?? undefined,
         })),
       );
       setDoneBy(doneMap);
@@ -384,6 +388,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [items, live],
   );
 
+  const loadDone = useCallback(
+    async (from: number, to: number): Promise<DoneMap> => {
+      const today = addDays(new Date(), 0);
+      if (!live) return { ...sampleHistory(chores, members, today, from, to), ...doneBy };
+      const rows = db.unwrap<{ chore_id: number; done_date: string; done_by: string | null }[]>(
+        await (sbRef.current ?? createClient())
+          .from("chore_done")
+          .select("chore_id, done_date, done_by")
+          .gte("done_date", toISODate(addDays(today, from)))
+          .lte("done_date", toISODate(addDays(today, to))),
+      );
+      return Object.fromEntries(
+        rows.map((r) => [
+          `${r.chore_id}|${offsetFromISO(r.done_date, today)}`,
+          (r.done_by && numOf.current.get(r.done_by)) || UNKNOWN_MEMBER,
+        ]),
+      );
+    },
+    [chores, doneBy, members, live],
+  );
+
   const store: Store = {
     live, loading, loadError, error,
     saving: pending > 0,
@@ -470,6 +495,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     items,
     findChores,
     findItems,
+    loadDone,
 
     addChores(input, memberIds) {
       if (live) {
@@ -484,7 +510,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         );
       }
       // Сонгосон гишүүн бүрт тусдаа ажил үүснэ (UC10).
-      const created = memberIds.map((memberId) => ({ ...input, id: ++nextId.current, memberId }));
+      const created = memberIds.map((memberId) => ({ ...input, id: ++nextId.current, memberId, createdOffset: 0 }));
       setChores((prev) => [...prev, ...created]);
     },
     updateChore(id, input) {
