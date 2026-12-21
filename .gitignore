@@ -41,5 +41,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Нөөц хуулбар: хувийн мэдээлэлтэй, git-д орохгүй
-/backups/
+# playwright
+/e2e-report/
+/test-results/

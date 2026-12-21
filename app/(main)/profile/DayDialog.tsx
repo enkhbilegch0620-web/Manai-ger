@@ -5,6 +5,7 @@ import { Modal, ModalFooter } from "@/components/Modal";
 import { Button, ErrorText, Field } from "@/components/ui";
 import { WEEKDAYS, type DaySchedule, type Member, type SchoolLesson } from "@/lib/mock-data";
 import { useStore } from "@/lib/store";
+import { MAX } from "@/lib/limits";
 
 const emptyLesson: SchoolLesson = { name: "", start: "", end: "", room: "", teacher: "" };
 
@@ -62,12 +63,12 @@ export default function DayDialog({ weekday, member, onClose }: { weekday: numbe
               {lessons.map((lesson, i) => (
                 <fieldset key={lesson.key} className="grid gap-3 rounded-md border border-line p-3">
                   <legend className="px-1 font-semibold">{i + 1}-р хичээл</legend>
-                  <Field id={`name-${lesson.key}`} label="Хичээлийн нэр" required value={lesson.name} onChange={(e) => updateLesson(lesson.key, "name", e.target.value)} />
+                  <Field id={`name-${lesson.key}`} label="Хичээлийн нэр" required maxLength={MAX.lessonName} value={lesson.name} onChange={(e) => updateLesson(lesson.key, "name", e.target.value)} />
                   <div className="grid grid-cols-2 gap-3">
                     <Field id={`start-${lesson.key}`} type="time" label="Эхлэх цаг" required value={lesson.start} onChange={(e) => updateLesson(lesson.key, "start", e.target.value)} />
                     <Field id={`end-${lesson.key}`} type="time" label="Дуусах цаг" required value={lesson.end} onChange={(e) => updateLesson(lesson.key, "end", e.target.value)} />
-                    <Field id={`room-${lesson.key}`} label="Өрөө" value={lesson.room} onChange={(e) => updateLesson(lesson.key, "room", e.target.value)} />
-                    <Field id={`teacher-${lesson.key}`} label="Багш" value={lesson.teacher} onChange={(e) => updateLesson(lesson.key, "teacher", e.target.value)} />
+                    <Field id={`room-${lesson.key}`} label="Өрөө" maxLength={MAX.lessonRoom} value={lesson.room} onChange={(e) => updateLesson(lesson.key, "room", e.target.value)} />
+                    <Field id={`teacher-${lesson.key}`} label="Багш" maxLength={MAX.lessonTeacher} value={lesson.teacher} onChange={(e) => updateLesson(lesson.key, "teacher", e.target.value)} />
                   </div>
                   <button type="button" className="justify-self-end text-sm text-danger" onClick={() => setLessons(lessons.filter((row) => row.key !== lesson.key))}>Хичээл хасах</button>
                 </fieldset>

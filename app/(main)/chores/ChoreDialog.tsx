@@ -6,6 +6,7 @@ import { ErrorText, Field } from "@/components/ui";
 import { WEEKDAYS_SHORT, type Chore, type Member } from "@/lib/mock-data";
 import type { ChoreInput } from "@/lib/store";
 import { addDays, offsetFromISO, toISODate } from "@/lib/useToday";
+import { MAX } from "@/lib/limits";
 
 type Mode = Chore["mode"];
 
@@ -71,7 +72,7 @@ export default function ChoreDialog({
       onClose={onClose}
     >
       <form onSubmit={submit} noValidate className="flex flex-col gap-5">
-        <Field label="Юу хийх вэ" id="title" name="title" defaultValue={chore?.title} placeholder="Жишээ нь: Аяга угаах" autoComplete="off" autoFocus />
+        <Field label="Юу хийх вэ" id="title" name="title" defaultValue={chore?.title} placeholder="Жишээ нь: Аяга угаах" autoComplete="off" maxLength={MAX.choreTitle} autoFocus />
 
         {editing ? (
           <div>

@@ -7,6 +7,7 @@ import { LoadError, PageSkeleton } from "@/components/PageState";
 import { Avatar, Button, Card, CardTitle, ErrorText, Field, Tag, linkClass } from "@/components/ui";
 import { ROLE_NAMES } from "@/lib/mock-data";
 import { STATS_DAYS, useAdmin, type AdminFamily, type AdminMember, type AdminStats } from "./useAdmin";
+import { MAX } from "@/lib/limits";
 
 type Dialog =
   | { kind: "name" }
@@ -218,7 +219,7 @@ function NameDialog({ current, onSave, onClose }: { current: string; onSave: (na
           onClose();
         }}
       >
-        <Field label="Нэр" id="admin-name" name="name" defaultValue={current} autoComplete="name" autoFocus />
+        <Field label="Нэр" id="admin-name" name="name" defaultValue={current} autoComplete="name" maxLength={MAX.memberName} autoFocus />
         <div className="mt-3">
           <ErrorText>{error}</ErrorText>
         </div>
@@ -245,7 +246,7 @@ function FamilyDialog({ onSave, onClose }: { onSave: (name: string) => Promise<s
           onClose();
         }}
       >
-        <Field label="Гэр бүлийн нэр" id="family-name" name="name" placeholder="Жишээ нь: Батын гэр" autoComplete="off" autoFocus />
+        <Field label="Гэр бүлийн нэр" id="family-name" name="name" placeholder="Жишээ нь: Батын гэр" autoComplete="off" maxLength={MAX.familyName} autoFocus />
         <div className="mt-3">
           <ErrorText>{error}</ErrorText>
         </div>
@@ -288,12 +289,13 @@ function MemberDialog({
           onClose();
         }}
       >
-        <Field label="Нэр" id="member-name" name="name" placeholder="Жишээ нь: Түвшин" autoComplete="off" autoFocus />
+        <Field label="Нэр" id="member-name" name="name" placeholder="Жишээ нь: Түвшин" autoComplete="off" maxLength={MAX.memberName} autoFocus />
         <Field
           label="Нэвтрэх нэр (латин)"
           id="member-username"
           name="username"
           placeholder="Жишээ нь: bat_tuvshin"
+          maxLength={MAX.username}
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
