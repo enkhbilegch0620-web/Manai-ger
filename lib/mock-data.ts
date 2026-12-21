@@ -19,6 +19,7 @@ export type Chore = {
   mode: "daily" | "weekly" | "once";
   days: number[]; // 1 = Даваа ... 7 = Ням
   onceOffset?: number; // нэг удаагийн ажил өнөөдрөөс хэд хоногийн дараа
+  createdOffset?: number; // хэзээ үүссэн (өнөөдөр 0, өчигдөр -1); байхгүй бол үргэлж байсан гэж үзнэ
 };
 
 export type ShoppingItem = {

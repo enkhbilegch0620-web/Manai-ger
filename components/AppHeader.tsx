@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import Logo from "@/components/Logo";
 import LogoutButton from "@/components/LogoutButton";
 import { Avatar } from "@/components/ui";
 import type { Member } from "@/lib/mock-data";
@@ -25,9 +26,10 @@ export default function AppHeader({ user, shopCount, avatarUrl }: { user: Member
   const tabs = tabsFor(user, shopCount);
 
   return (
-    <header className="sticky top-0 z-10 border-b border-line bg-white">
+    <header className="sticky top-0 z-10 border-b border-line bg-white print:hidden">
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-6 px-4 md:h-16 md:flex-nowrap md:px-6">
-        <Link href={tabs[0].href} className="whitespace-nowrap py-2.5 text-[17px] font-extrabold md:py-0 md:text-xl">
+        <Link href={tabs[0].href} className="flex items-center gap-2 whitespace-nowrap py-2.5 text-[17px] font-extrabold md:py-0 md:text-xl">
+          <Logo />
           Манай гэр
         </Link>
         <nav aria-label="Үндсэн цэс" className="order-last -mx-4 flex h-11 w-[calc(100%+2rem)] overflow-x-auto px-1.5 [scrollbar-width:none] md:order-none md:mx-0 md:h-full md:w-auto md:flex-1 md:gap-0.5 md:px-0">

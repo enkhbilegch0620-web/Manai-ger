@@ -30,3 +30,17 @@ body {
     opacity: 0;
   }
 }
+
+/* 7 хоногийн тайланг хэвлэх, PDF болгох */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  body {
+    background: #fff;
+    print-color-adjust: exact;
+  }
+  main section {
+    padding: 4px 0;
+  }
+}

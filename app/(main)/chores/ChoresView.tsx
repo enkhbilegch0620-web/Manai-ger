@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/Modal";
-import { Avatar, Button, Card, PageTitle, Tag, inputClass, linkClass } from "@/components/ui";
+import { Avatar, Button, Card, PageTitle, Tag, buttonClass, inputClass, linkClass } from "@/components/ui";
 import { ROLE_NAMES, freqText, type Chore } from "@/lib/mock-data";
 import { useStore, type ChoreFilter } from "@/lib/store";
 import { useToday } from "@/lib/useToday";
@@ -106,11 +107,16 @@ export default function ChoresView() {
     <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <PageTitle sub={parent ? "Гишүүн бүрийн ажил" : "Өөрт оноогдсон ажлаа «Нүүр» хэсгээс тэмдэглэнэ"}>Гэрийн ажил</PageTitle>
-        {parent && (
-          <Button type="button" onClick={() => setDialog({ kind: "create" })} className="h-10">
-            + Хэд хэдэн гишүүнд ажил өгөх
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <Link href="/chores/report" className={buttonClass("secondary")}>
+            7 хоногийн тайлан
+          </Link>
+          {parent && (
+            <Button type="button" onClick={() => setDialog({ kind: "create" })}>
+              + Хэд хэдэн гишүүнд ажил өгөх
+            </Button>
+          )}
+        </div>
       </div>
 
       <Card className="mb-5">
