@@ -1,18 +1,22 @@
 // Figma-гийн component-уудтай тохирох жижиг UI хэсгүүд.
 import type { ComponentProps, ReactNode } from "react";
 
+// Товчны төрөл: үндсэн (хар), туслах (цагаан), аюултай үйлдэл (улаан)
 type Variant = "primary" | "secondary" | "danger";
 
+// Төрөл бүрийн өнгө
 const variants: Record<Variant, string> = {
   primary: "bg-dark text-white hover:bg-black border-dark",
   secondary: "bg-white text-ink hover:bg-bg border-line",
   danger: "bg-danger text-white hover:opacity-90 border-danger",
 };
 
+/** Товчны загварын класс. Товч шиг харагдах холбоос (<Link>)-д ч ашиглана. block = бүтэн өргөн */
 export function buttonClass(variant: Variant = "primary", block = false) {
   return `inline-flex h-9 items-center justify-center whitespace-nowrap rounded-md border px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark disabled:opacity-50 ${variants[variant]} ${block ? "h-[42px] w-full" : ""}`;
 }
 
+/** Товч. <button>-ы бүх шинжийг (onClick, disabled, type …) дамжуулж болно */
 export function Button({
   variant = "primary",
   block = false,
@@ -39,6 +43,7 @@ export function PageTitle({ children, sub }: { children: ReactNode; sub?: ReactN
   );
 }
 
+/** Гарчигтай бичих талбар. Гарчиг дээр дарахад талбар идэвхжинэ (htmlFor = id) */
 export function Field({ label, id, ...props }: ComponentProps<"input"> & { label: string; id: string }) {
   return (
     <div>
@@ -54,10 +59,12 @@ export function Field({ label, id, ...props }: ComponentProps<"input"> & { label
   );
 }
 
+/** Цагаан дэвсгэртэй хэсэг. Хуудасны бүх блок үүн дотор байна */
 export function Card({ className = "", children }: { className?: string; children: ReactNode }) {
   return <section className={`rounded-xl bg-white px-4 py-5 sm:px-6 ${className}`}>{children}</section>;
 }
 
+/** Картын гарчиг: дээрээ жижиг бичиг (eyebrow), доор нь том гарчиг */
 export function CardTitle({ eyebrow, title, dark = false }: { eyebrow: string; title?: string; dark?: boolean }) {
   return (
     <div>
@@ -67,6 +74,7 @@ export function CardTitle({ eyebrow, title, dark = false }: { eyebrow: string; t
   );
 }
 
+/** Гишүүний дугуй зураг. Зураггүй бол нэрийн эхний 2 үсгийг харуулна */
 export function Avatar({ name, size = "md", src }: { name: string; size?: "md" | "lg"; src?: string }) {
   const s = size === "lg" ? "size-[52px] text-base" : "size-8 text-[11px]";
   if (src) {
@@ -80,10 +88,12 @@ export function Avatar({ name, size = "md", src }: { name: string; size?: "md" |
   );
 }
 
+/** Жижиг саарал шошго: «3 үлдсэн», «Өдөр бүр» гэх мэт */
 export function Tag({ children }: { children: ReactNode }) {
   return <span className="whitespace-nowrap rounded-full bg-soft px-2 py-0.5 text-[11px] font-semibold text-muted">{children}</span>;
 }
 
+/** Маягтын улаан алдааны бичиг. Алдаагүй бол юу ч зурахгүй */
 export function ErrorText({ children }: { children: ReactNode }) {
   if (!children) return null;
   return (

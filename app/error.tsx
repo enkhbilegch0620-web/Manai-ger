@@ -5,6 +5,7 @@ import { Button } from "@/components/ui";
 
 // Хуудас зурагдах үед санаандгүй алдаа гарвал хоосон дэлгэцийн оронд харуулна.
 export default function ErrorPage({ error, retry }: { error: unknown; retry: () => void }) {
+  // Алдааны дэлгэрэнгүйг хөгжүүлэгчид зориулж консолд бичнэ
   useEffect(() => {
     console.error(error);
   }, [error]);

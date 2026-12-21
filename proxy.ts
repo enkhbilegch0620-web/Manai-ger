@@ -11,6 +11,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, USE_MOCK } from "@/lib/auth-shared";
 
 const PUBLIC = ["/login", "/setup"];
 
+/** Хүсэлт бүрийн өмнө ажиллаж, нэвтэрсэн эсэх ба үүргээр нь зөв хуудас руу чиглүүлнэ */
 export async function proxy(request: NextRequest) {
   if (USE_MOCK) return NextResponse.next();
 
@@ -44,6 +45,7 @@ export async function proxy(request: NextRequest) {
     return res;
   };
 
+  // Дүрмүүд дарааллаараа: нэвтрээгүй, нэвтэрсэн ч /login дээр, админ, админ биш
   if (!claims) return isPublic ? response : redirect("/login");
   if (path === "/login") return redirect(home);
   if (role === "admin" && !path.startsWith("/admin") && !isPublic) return redirect("/admin");

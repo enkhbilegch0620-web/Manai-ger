@@ -3,6 +3,7 @@
 
 export const PIN_RE = /^\d{4,8}$/; // Дүрэм 3: 4–8 оронтой тоо
 
+/** Нэвтрэх нэр → Supabase Auth-ийн дотоод имэйл (хэрэглэгчид харагдахгүй, имэйл илгээхгүй) */
 export const toEmail = (username: string) => `${username.trim().toLowerCase()}@manai-ger.local`;
 
 /** Supabase нууц үг 6+ тэмдэгт шаарддаг тул угтвар нэмнэ. */

@@ -7,8 +7,10 @@ import LogoutButton from "@/components/LogoutButton";
 import { Avatar } from "@/components/ui";
 import type { Member } from "@/lib/mock-data";
 
+// Цэсний нэг хэсэг: хаяг ба нэр
 type Tab = { href: string; label: string };
 
+/** Үүргээс хамаарсан цэс. Админд зөвхөн «Админ», бусдад 5 хэсэг. shopCount = аваагүй барааны тоо */
 export function tabsFor(user: Member, shopCount: number): Tab[] {
   if (user.role === "admin") return [{ href: "/admin", label: "Админ" }];
   return [
@@ -21,6 +23,7 @@ export function tabsFor(user: Member, shopCount: number): Tab[] {
   ];
 }
 
+/** Дээд цэс: лого, хуудсууд, нэвтэрсэн хүний нэр ба зураг, «Гарах» товч */
 export default function AppHeader({ user, shopCount, avatarUrl }: { user: Member; shopCount: number; avatarUrl?: string }) {
   const pathname = usePathname();
   const tabs = tabsFor(user, shopCount);
@@ -34,6 +37,7 @@ export default function AppHeader({ user, shopCount, avatarUrl }: { user: Member
         </Link>
         <nav aria-label="Үндсэн цэс" className="order-last -mx-4 flex h-11 w-[calc(100%+2rem)] overflow-x-auto px-1.5 [scrollbar-width:none] md:order-none md:mx-0 md:h-full md:w-auto md:flex-1 md:gap-0.5 md:px-0">
           {tabs.map((t) => {
+            // Одоо нээлттэй байгаа хуудсыг тодруулна
             const active = t.href === "/" ? pathname === "/" : pathname.startsWith(t.href);
             return (
               <Link

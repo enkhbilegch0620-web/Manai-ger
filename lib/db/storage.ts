@@ -22,16 +22,19 @@ export const AVATAR_BUCKET = "avatars";
 export const CHORE_PHOTO_BUCKET = "chore-photos";
 type Bucket = typeof AVATAR_BUCKET | typeof CHORE_PHOTO_BUCKET;
 
+// Зөвшөөрөх зургийн төрөл, хэмжээ. Supabase-ийн bucket дээр мөн ижил хязгаартай
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const MAX_CHORE_PHOTO_BYTES = 5 * 1024 * 1024;
 
 type PgError = { message: string; code?: string } | null;
 
+/** Алдаатай бол DbError шиднэ */
 function check(error: PgError | { message: string } | null): void {
   if (error) throw new DbError(error.message, (error as { code?: string }).code);
 }
 
+/** Илгээхээс өмнө зургийн төрөл, хэмжээг шалгана */
 function validateImage(file: File, maxBytes: number): void {
   if (!ALLOWED_TYPES.includes(file.type)) {
     throw new DbError("Зөвхөн JPG, PNG, WEBP зураг оруулна уу", "22023");
@@ -41,6 +44,7 @@ function validateImage(file: File, maxBytes: number): void {
   }
 }
 
+// Файлын төрлөөс өргөтгөлийг тодорхойлно
 const extOf = (file: File) => (file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg");
 
 /** Файлыг оруулаад RPC-ээр замыг хүснэгтэд бичнэ. Амжилтгүй бол файлыг буцааж устгана. */
@@ -132,6 +136,7 @@ export async function toggleChoreDoneWithPhoto(
 /*  Харуулах — private bucket тул түр (signed) URL                     */
 /* ================================================================== */
 
+/** Файлын замуудыг түр хугацааны URL болгоно. Авч чадаагүй зургийг алгасна */
 async function signedUrls(
   sb: SupabaseClient,
   bucket: Bucket,

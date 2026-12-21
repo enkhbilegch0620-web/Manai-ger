@@ -18,8 +18,10 @@ export function Modal({
   size?: "sm" | "md" | "lg";
   children: React.ReactNode;
 }) {
+  // Хөтчийн <dialog> элемент рүү хандах заагч
   const ref = useRef<HTMLDialogElement>(null);
 
+  // Цонх зурагдмагц нээж, эхний бичих талбарт курсор тавина
   useEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) {
@@ -29,6 +31,7 @@ export function Modal({
     }
   }, []);
 
+  // Цонхны өргөн: sm = баталгаажуулах, md = энгийн, lg = хичээлийн хуваарь
   const width = size === "sm" ? "max-w-[400px]" : size === "lg" ? "max-w-[640px]" : "max-w-[540px]";
 
   return (

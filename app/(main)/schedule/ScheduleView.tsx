@@ -8,9 +8,12 @@ import { ROLE_NAMES, WEEKDAYS, WEEKDAYS_SHORT, finishTime, weekdayOf, type Membe
 import { useStore } from "@/lib/store";
 import { useToday } from "@/lib/useToday";
 
+/** Хуваарь (UC07): сонгосон гарагт гишүүн бүр хэзээ тарахыг харуулна */
 export default function ScheduleView() {
   const today = useToday();
+  // Сонгосон гараг. Сонгоогүй бол өнөөдрийн гараг
   const [selection, select] = useState<number | null>(null);
+  // Хуваарийг нь оруулж буй (анх нэвтрээгүй) гишүүн
   const [editing, setEditing] = useState<Member | null>(null);
   const { user, members, schedules, avatars } = useStore();
   if (!today) return <PageSkeleton />;
@@ -35,6 +38,7 @@ export default function ScheduleView() {
           {family.map((member) => {
             const day = schedules[member.id]?.[weekday];
             const end = finishTime(day);
+            // Мөрийн баруун талын бичвэр: тарах цаг, амралт эсвэл оруулаагүй
             const status = !day ? "Хуваарь оруулаагүй" : day.place === "off" ? "Амралтын өдөр"
               : end ? `${end} · ${day.place === "school" ? "Хичээл тарна" : "Ажил тарна"}` : "Тарах цаг оруулаагүй";
             return (

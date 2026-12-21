@@ -153,6 +153,7 @@ export const weekdayOf = (d: Date): Weekday => ((((d.getDay() + 6) % 7) + 1) as 
 /** "15:00:00" → "15:00" */
 const hhmm = (t: string | null | undefined): HHMM | null => (t ? t.slice(0, 5) : null);
 
+/** Хэрэглэгчид шууд харуулж болох мессежтэй өгөгдлийн сангийн алдаа */
 export class DbError extends Error {
   code?: string;
   constructor(message: string, code?: string) {
@@ -164,6 +165,7 @@ export class DbError extends Error {
 
 type PgError = { message: string; code?: string } | null;
 
+/** Postgres-ийн алдааны кодыг монгол мессеж болгож шиднэ */
 function fail(error: NonNullable<PgError>): never {
   // Манай SQL функцууд монгол мессеж буцаадаг. RLS-ийн англи мессежийг орчуулна.
   const english = /row-level security|permission denied/i.test(error.message);
@@ -173,6 +175,7 @@ function fail(error: NonNullable<PgError>): never {
   throw new DbError(error.message, error.code);
 }
 
+/** Supabase-ийн хариунаас өгөгдлийг авна. Алдаатай бол шиднэ */
 export function unwrap<T>(res: { data: unknown; error: PgError }): T {
   if (res.error) fail(res.error);
   return res.data as T;

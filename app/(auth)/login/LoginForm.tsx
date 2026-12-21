@@ -12,6 +12,7 @@ import { PIN_RE, USE_MOCK } from "@/lib/auth-shared";
 // Логик: Гишүүн 3 · Харагдац: Figma (Гишүүн 1)
 type Step = "name" | "pin" | "create";
 
+/** Оруулсан оронгийн тоог харуулах цэгүүд (PIN өөрөө харагдахгүй) */
 function PinDots({ length }: { length: number }) {
   return (
     <div className="flex justify-center gap-2" aria-hidden="true">
@@ -24,6 +25,7 @@ function PinDots({ length }: { length: number }) {
 
 export default function LoginForm() {
   const router = useRouter();
+  // Маягтын төлөв: аль алхам дээр байгаа, бичсэн утгууд, алдаа, хүлээж буй эсэх
   const [step, setStep] = useState<Step>("name");
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -32,13 +34,16 @@ export default function LoginForm() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Зөвхөн тоо, дээд тал нь 8 орон үлдээнэ
   const digits = (v: string) => v.replace(/\D/g, "").slice(0, 8);
 
+  // Нэвтэрсний дараа: админ → /admin, бусад → нүүр хуудас
   function goHome(role: Role) {
     router.push(role === "admin" ? "/admin" : "/");
     router.refresh();
   }
 
+  // «← Өөр нэрээр нэвтрэх»: эхний алхам руу буцаж, бичсэн PIN-ийг арилгана
   function backToName() {
     setStep("name");
     setPin("");
@@ -46,6 +51,7 @@ export default function LoginForm() {
     setError("");
   }
 
+  // Сервер рүү хандах үйлдэл бүрийг ороож: товчийг түр хааж, холболтын алдааг харуулна
   async function run(action: () => Promise<void>) {
     setError("");
     setLoading(true);
@@ -58,6 +64,7 @@ export default function LoginForm() {
     }
   }
 
+  // 1-р алхам «Үргэлжлүүлэх»: нэр байгаа эсэхийг шалгаж, PIN оруулах эсвэл үүсгэх алхам руу шилжинэ
   function onName(e: FormEvent) {
     e.preventDefault();
     if (!username.trim()) return setError("Нэвтрэх нэрээ бичнэ үү.");
@@ -69,6 +76,7 @@ export default function LoginForm() {
     });
   }
 
+  // 2а алхам «Нэвтрэх»: PIN-ээр нэвтэрнэ
   function onPin(e: FormEvent) {
     e.preventDefault();
     if (!PIN_RE.test(pin)) return setError("PIN нь 4–8 оронтой тоо байна.");
@@ -79,6 +87,7 @@ export default function LoginForm() {
     });
   }
 
+  // 2б алхам «PIN хадгалаад нэвтрэх»: хоёр PIN таарвал хадгалаад шууд нэвтэрнэ
   function onCreate(e: FormEvent) {
     e.preventDefault();
     if (!PIN_RE.test(pin)) return setError("PIN нь 4–8 оронтой тоо байна.");
@@ -90,6 +99,7 @@ export default function LoginForm() {
     });
   }
 
+  // PIN-ий хоёр алхамд хоёуланд нь гарах буцах товч
   const back = (
     <button type="button" onClick={backToName} className="mx-auto text-[13px] font-semibold hover:underline">
       ← Өөр нэрээр нэвтрэх
@@ -108,6 +118,7 @@ export default function LoginForm() {
         </p>
       </div>
 
+      {/* 1-р алхам: нэвтрэх нэр */}
       {step === "name" && (
         <form onSubmit={onName} className="flex flex-col gap-4" noValidate>
           <div>
@@ -138,6 +149,7 @@ export default function LoginForm() {
         </form>
       )}
 
+      {/* 2а алхам: PIN-тэй гишүүн */}
       {step === "pin" && (
         <form onSubmit={onPin} className="flex flex-col gap-4" noValidate>
           <div>
@@ -164,6 +176,7 @@ export default function LoginForm() {
         </form>
       )}
 
+      {/* 2б алхам: анх нэвтэрч буй гишүүн */}
       {step === "create" && (
         <form onSubmit={onCreate} className="flex flex-col gap-4" noValidate>
           <div>

@@ -10,14 +10,17 @@ import { PageSkeleton } from "@/components/PageState";
 import { Avatar, Button, Card, CardTitle, Field, linkClass } from "@/components/ui";
 import { ROLE_NAMES, WEEKDAYS, familyName, finishTime, type Plan } from "@/lib/mock-data";
 
+// Нээлттэй цонх: нэр засах, төлөвлөгөө нэмэх, гараг засах, төлөвлөгөө устгах
 type Dialog = { kind: "name" | "plan" } | { kind: "day"; weekday: number } | { kind: "delete"; plan: Plan };
 
+/** Профайл (UC07): нэр ба зураг, 7 хоногийн хуваарь, тарсны дараах ажил */
 export default function ProfileView() {
   const { user, plans, schedules, rename, deletePlan, avatars, setAvatar } = useStore();
   const today = useToday();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = () => setDialog(null);
   if (!today) return <PageSkeleton />;
+  // Миний 7 хоногийн хуваарь ба төлөвлөгөө (өдөр, цагаар эрэмбэлсэн)
   const week = schedules[user.id] ?? {};
   const myPlans = plans.filter((p) => p.memberId === user.id).sort((a, b) => a.dayOffset - b.dayOffset || a.from.localeCompare(b.from));
 
@@ -61,6 +64,7 @@ export default function ProfileView() {
       <Card>
         <CardTitle eyebrow="Хуваарь" title="7 хоногийн хуваарь" />
         <ul className="mt-2 divide-y divide-soft">
+          {/* Гараг бүр: төрөл, цаг, «Оруулах» / «Засах» товч */}
           {WEEKDAYS.map((name, i) => {
             const s = week[i + 1];
             const type = !s ? null : s.place === "off" ? "Амралтын өдөр" : s.place === "school" ? "Хичээлтэй өдөр" : "Ажлын өдөр";
@@ -102,6 +106,7 @@ export default function ProfileView() {
         </button>
       </Card>
 
+      {/* Цонхнууд: нэг удаад нэг нь л нээлттэй */}
       {dialog?.kind === "day" && <DayDialog weekday={dialog.weekday} onClose={close} />}
       {dialog?.kind === "plan" && <PlanDialog today={today} onClose={close} />}
       {dialog?.kind === "delete" && (

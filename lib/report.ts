@@ -4,12 +4,15 @@
 import { choresOn, weekdayOf, type Chore, type Member } from "@/lib/mock-data";
 import { addDays } from "@/lib/useToday";
 
+// Тайлан хэдэн өдрийг хамрах
 export const REPORT_DAYS = 7;
 
 /** `${choreId}|${dayOffset}` → хийсэн гишүүний id */
 export type DoneMap = Record<string, number>;
 
+// Нэг ажлын нэг өдөр: хийсэн, хийгээгүй, өнөөдөр хүлээгдэж буй, тэр өдөр байгаагүй
 export type ReportCell = { offset: number; state: "done" | "missed" | "pending" | "none"; by?: number };
+// Хүснэгтийн нэг мөр (нэг ажил) ба нэг гишүүний нэгтгэл
 export type ReportRow = { chore: Chore; cells: ReportCell[]; done: number; total: number };
 export type ReportMember = { member: Member; done: number; assignedDone: number; assigned: number };
 export type Report = {
@@ -27,9 +30,12 @@ export type Report = {
 
 /** `end` — тайлангийн сүүлийн өдөр (0 = өнөөдөр, -7 = өмнөх 7 хоног). */
 export function buildReport(chores: Chore[], family: Member[], done: DoneMap, today: Date, end: number): Report {
+  // Тайлангийн 7 өдөр, хуучнаас шинэ рүү
   const offsets = Array.from({ length: REPORT_DAYS }, (_, i) => end - REPORT_DAYS + 1 + i);
+  // Өдөр бүрт хийх ёстой ажлуудын id
   const due = new Map(offsets.map((o) => [o, new Set(choresOn(chores, o, weekdayOf(addDays(today, o)), family).map((c) => c.id))]));
 
+  // Ажил бүрийн 7 өдрийн төлөв. Энэ хугацаанд огт байгаагүй ажлыг хасна
   const rows = chores
     .map((chore): ReportRow => {
       const cells = offsets.map((offset): ReportCell => {
@@ -43,6 +49,7 @@ export function buildReport(chores: Chore[], family: Member[], done: DoneMap, to
     .filter((r) => r.total > 0);
 
   const cells = rows.flatMap((r) => r.cells);
+  // Тухайн төлөвтэй нүдний тоо
   const count = (state: ReportCell["state"]) => cells.filter((c) => c.state === state).length;
   const total = count("done") + count("missed") + count("pending");
 

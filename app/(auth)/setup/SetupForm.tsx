@@ -14,6 +14,7 @@ export default function SetupForm() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // Админ аль хэдийн байвал энэ хуудсыг харуулахгүй, /login руу шилжүүлнэ
   useEffect(() => {
     if (USE_MOCK) return;
     let cancelled = false;
@@ -25,6 +26,7 @@ export default function SetupForm() {
     };
   }, [router]);
 
+  // «Админ үүсгэх» дарахад: талбаруудыг шалгаж, админ үүсгээд шууд нэвтрүүлнэ
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);

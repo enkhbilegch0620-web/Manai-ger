@@ -8,9 +8,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export async function setFirstPin(username: string, pin: string): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!PIN_RE.test(pin)) return { ok: false, error: "PIN нь 4–8 оронтой тоо байна." };
 
+  // Серверийн (service_role) эрхтэй холболт
   const admin = createAdminClient();
   if (!admin) return { ok: false, error: "Сервер тохируулагдаагүй байна. Админд хандана уу." };
 
+  // Нэрээр нь гишүүнийг олно
   const { data: profile, error } = await admin
     .from("profiles")
     .select("id, pin_set")
@@ -21,6 +23,7 @@ export async function setFirstPin(username: string, pin: string): Promise<{ ok: 
   // Аль хэдийн PIN-тэй хүний PIN-ийг энэ замаар солихыг хориглоно (зөвхөн админ шинэчилнэ).
   if (profile.pin_set) return { ok: false, error: "PIN аль хэдийн үүссэн байна. Нэвтрэх хэсгээс орно уу." };
 
+  // PIN-ийг Supabase Auth-д нууц үг болгож (шифрлэгдэж) хадгална
   const { error: pwError } = await admin.auth.admin.updateUserById(profile.id, { password: toPassword(pin) });
   if (pwError) return { ok: false, error: "PIN хадгалж чадсангүй. Дахин оролдоно уу." };
 

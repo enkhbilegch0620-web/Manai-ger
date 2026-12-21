@@ -4,6 +4,7 @@ import { buttonClass } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Хуудас олдсонгүй · Манай гэр" };
 
+/** Байхгүй хаяг руу ороход гарах 404 хуудас */
 export default function NotFound() {
   return (
     <main className="grid min-h-screen place-items-center p-4">

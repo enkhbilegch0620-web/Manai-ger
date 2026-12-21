@@ -17,11 +17,13 @@ import { DbError, type ChoreMode, type ISODate, type Role, type Weekday } from "
 
 type PgError = { message: string; code?: string } | null;
 
+/** Хариунаас өгөгдлийг авна. Алдаатай бол шиднэ */
 function unwrap<T>(res: { data: unknown; error: PgError }): T {
   if (res.error) throw new DbError(res.error.message, res.error.code);
   return res.data as T;
 }
 
+// Хоосон хайлтыг null болгоно: сервер null-ийг «шүүхгүй» гэж ойлгоно
 const blankToNull = (s?: string | null) => (s && s.trim() ? s.trim() : null);
 
 type Paging = { limit?: number; offset?: number };
@@ -59,6 +61,7 @@ export type ChoreSearchRow = {
   photoPath: string | null;
 };
 
+/** Гэрийн ажлыг нэр, гишүүн, давтамж, өдрөөр хайна */
 export async function searchChores(sb: SupabaseClient, f: ChoreSearchFilters = {}): Promise<ChoreSearchRow[]> {
   type Row = {
     chore_id: number; title: string; mode: ChoreMode; once_date: string | null; weekdays: number[] | null;
@@ -108,6 +111,7 @@ export type ShoppingSearchRow = {
   createdAt: string;
 };
 
+/** Захиалгыг нэр, төлөв, захисан хүнээр хайна */
 export async function searchShopping(sb: SupabaseClient, f: ShoppingSearchFilters = {}): Promise<ShoppingSearchRow[]> {
   type Row = {
     id: number; text: string; qty: string | null; ordered_by: string | null; ordered_by_name: string | null;
@@ -153,6 +157,7 @@ export type MemberSearchRow = {
   avatarPath: string | null;
 };
 
+/** Гишүүдийг нэр, үүрэг, гэр бүлээр хайна */
 export async function searchMembers(sb: SupabaseClient, f: MemberSearchFilters = {}): Promise<MemberSearchRow[]> {
   type Row = {
     id: string; username: string; name: string; role: Role; family_id: number | null;

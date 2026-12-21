@@ -33,6 +33,7 @@ import { sampleHistory, type DoneMap } from "@/lib/report";
 import { createClient } from "@/lib/supabase/client";
 import { addDays, offsetFromISO, toISODate } from "@/lib/useToday";
 
+// Жишээ горимд нэвтэрсэн гишүүнийг хөтчөөс уншихад хэрэгтэй туслахууд
 const subscribeToLogin = () => () => {};
 const serverMember = () => currentUser;
 
@@ -107,6 +108,7 @@ type Store = {
 
 const StoreContext = createContext<Store | null>(null);
 
+// ISO огноо → "17:40" (хөтчийн цагаар)
 const hm = (iso: string | null) => {
   if (!iso) return undefined;
   const d = new Date(iso);
@@ -115,6 +117,7 @@ const hm = (iso: string | null) => {
 /** Postgres-ийн "08:30:00" → "08:30" */
 const t5 = (t: string | null) => (t ? t.slice(0, 5) : "");
 
+// Supabase-ийн schedule_days, lessons, plans хүснэгтийн мөрүүд
 type ScheduleRow = { member_id: string; weekday: number; place: db.Place; start_time: string | null; end_time: string | null };
 type LessonRow = { member_id: string; weekday: number; start_time: string; end_time: string; name: string; room: string | null; teacher: string | null };
 type PlanRow = { id: number; member_id: string; plan_date: string; from_time: string; to_time: string | null; text: string };
@@ -122,13 +125,16 @@ type PlanRow = { id: number; member_id: string; plan_date: string; from_time: st
 /** Хуудсуудын place "off" ↔ өгөгдлийн сангийн "rest" */
 const toPlace = (p: DaySchedule["place"]): db.Place => (p === "off" ? "rest" : p);
 
+// Том жижиг үсэг ялгахгүй хайлт (жишээ горимд)
 const contains = (text: string, q: string) => text.toLocaleLowerCase().includes(q.trim().toLocaleLowerCase());
 
+/** Бүх хуудсыг ороож, өгөгдөл ба үйлдлүүдийг useStore()-оор өгнө */
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const live = !USE_MOCK;
   const router = useRouter();
   const nextId = useRef(1000);
 
+  // Хуудсууд дээр харагдах өгөгдөл. Supabase горимд хоосноор эхэлж, reload() бөглөнө
   const [chores, setChores] = useState<Chore[]>(live ? [] : initialChores);
   const [doneBy, setDoneBy] = useState<Record<string, number>>(live ? {} : { "14|0": 2 });
   const [photos, setPhotos] = useState<Record<string, string>>({});
@@ -142,6 +148,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [pending, setPending] = useState(0);
 
   const signedIn = useSyncExternalStore(subscribeToLogin, readDemoMember, serverMember);
+  // Нэвтэрсэн хэрэглэгч
   const user = live ? liveUser : (members.find((m) => m.id === signedIn.id) ?? signedIn);
   const [schedules, setSchedules] = useState<typeof initialSchedules>(live ? {} : initialSchedules);
   const [plans, setPlans] = useState<Plan[]>(live ? [] : initialPlans);
@@ -159,13 +166,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   /** Дуусаагүй бичилтийн тоо */
   const writes = useRef(0);
 
+  // Supabase client-ийг анх хэрэг болоход нэг удаа үүсгэнэ
   const sb = () => (sbRef.current ??= createClient());
+  // Дотоод тоон id → Supabase-ийн uuid
   const toUuid = (n: number | null) => {
     if (n === null) return null;
     const u = uuidOf.current.get(n);
     if (!u) throw new Error("Гишүүн олдсонгүй. Хуудсаа дахин ачаална уу.");
     return u;
   };
+  // Өнөөдрөөс хэд хоногийн зай → "2026-12-21"
   const dateOf = (offset: number) => toISODate(addDays(todayRef.current ?? new Date(), offset));
 
   /** Supabase-ээс бүх өгөгдлийг дахин уншина. */
@@ -175,6 +185,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const client = (sbRef.current ??= createClient());
     const today = addDays(new Date(), 0);
     todayRef.current = today;
+    // uuid → дотоод тоон id. Шинэ uuid бол дараагийн дугаарыг өгнө
     const num = (uuid: string | null): number | null => {
       if (!uuid) return null;
       let n = numOf.current.get(uuid);
@@ -231,6 +242,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (res.error) throw new db.DbError(res.error.message, res.error.code);
       }
 
+      // Хийсэн тэмдэглэлүүдийг «ажил|өдөр» түлхүүрээр цэгцэлнэ
       const doneMap: Record<string, number> = {};
       const photoPaths: Record<string, string> = {};
       for (const r of done.data as { chore_id: number; done_date: string; done_by: string | null; photo_path: string | null }[]) {
@@ -246,11 +258,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         getAvatarUrls(client, avatarRows.map((r) => r.avatar_path)),
       ]);
 
+      // Хичээлүүдийг «гишүүн|гараг»-аар бүлэглэнэ
       const lessonsOf = new Map<string, LessonRow[]>();
       for (const l of lessonRes.data as LessonRow[]) {
         const key = `${l.member_id}|${l.weekday}`;
         lessonsOf.set(key, [...(lessonsOf.get(key) ?? []), l]);
       }
+      // Мөрүүдээс гишүүн → гараг → хуваарь бүтцийг үүсгэнэ
       const week: Record<number, Record<number, DaySchedule>> = {};
       for (const s of sched.data as ScheduleRow[]) {
         const m = num(s.member_id)!;
@@ -274,6 +288,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return off === null ? [] : [{ id: p.id, memberId: num(p.member_id)!, dayOffset: off, from: t5(p.from_time), to: t5(p.to_time), text: p.text }];
       });
 
+      // Уншсан бүхнийг дэлгэцэд нэг дор гаргана
       if (stale()) return;
       setLiveUser(meMember);
       setSchedules(week);
@@ -315,6 +330,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [router]);
 
+  // Хуудас анх нээгдэхэд Supabase-ээс уншина
   useEffect(() => {
     if (live) void reload();
   }, [live, reload]);
@@ -343,6 +359,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   /* ---------------- Хайлт, шүүлтүүр ---------------- */
+  // Гэрийн ажил хайх: жишээ горимд хөтөч дээр, Supabase горимд сервер дээр
   const findChores = useCallback(
     async (f: ChoreFilter): Promise<Set<number>> => {
       const local = chores.filter(
@@ -364,6 +381,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [chores, live],
   );
 
+  // Захиалга хайх
   const findItems = useCallback(
     async (f: ShopFilter): Promise<Set<number>> => {
       if (!live) {
@@ -389,6 +407,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [items, live],
   );
 
+  // 7 хоногийн тайланд: заасан өдрүүдийн хийсэн тэмдэглэлийг уншина
   const loadDone = useCallback(
     async (from: number, to: number): Promise<DoneMap> => {
       const today = addDays(new Date(), 0);
@@ -410,18 +429,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [chores, doneBy, members, live],
   );
 
+  // Хуудсуудад өгөх утга, үйлдлүүд. Үйлдэл бүр: жишээ горимд төлөвийг л өөрчилнө, Supabase горимд run()-аар хадгална
   const store: Store = {
     live, loading, loadError, error,
     saving: pending > 0,
+    // «Дахин оролдох» товч: анхны уншилтыг дахин эхлүүлнэ
     retry() {
       setLoadError("");
       setLoading(true);
       void reload();
     },
+    // Алдааны мессежийг хаах
     clearError: () => setError(""),
     user, members, schedules, plans,
+    // Гишүүний id → нэр. Устгагдсан бол «—»
     memberName: (id) => members.find((m) => m.id === id)?.name ?? "—",
     // Хуваарь, төлөвлөгөө, нэр: хуудсан дээр шууд өөрчлөөд, Supabase горимд хадгалж дахин уншина.
+    // Өөрийн харагдах нэрийг солих
     rename(name) {
       setMembers((prev) => prev.map((m) => m.id === user.id ? { ...m, name } : m));
       if (!live) return;
@@ -432,6 +456,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (rows.length === 0) throw new Error("Нэрийг хадгалж чадсангүй.");
       });
     },
+    // Нэг гарагийн хуваарь, хичээлүүдийг хадгалах
     saveDay(weekday, day, member = user.id) {
       setSchedules((prev) => ({ ...prev, [member]: { ...prev[member], [weekday]: day } }));
       if (!live) return;
@@ -459,6 +484,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (old.length > 0) db.unwrap(await sb().from("lessons").delete().in("id", old.map((l) => l.id)));
       });
     },
+    // Тарсны дараах ажил нэмэх
     addPlan(plan) {
       const added = { ...plan, id: ++nextId.current, memberId: user.id };
       setPlans((prev) => [...prev, added]);
@@ -466,6 +492,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const memberId = toUuid(user.id)!;
       run(() => db.addPlan(sb(), { memberId, date: dateOf(plan.dayOffset), from: plan.from, to: plan.to || undefined, text: plan.text }));
     },
+    // Тарсны дараах ажил устгах (зөвхөн өөрийн)
     deletePlan(id) {
       setPlans((prev) => prev.filter((p) => p.id !== id || p.memberId !== user.id));
       if (!live) return;
@@ -478,6 +505,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     doneBy,
     photos,
     avatars,
+    // Профайлын зураг солих, null бол хасах
     setAvatar(file) {
       if (file && !["image/jpeg", "image/png", "image/webp"].includes(file.type)) return setError("Зөвхөн JPG, PNG, WEBP зураг оруулна уу");
       if (file && file.size > 2 * 1024 * 1024) return setError("Зургийн хэмжээ 2 MB-аас ихгүй байна");
@@ -500,6 +528,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     findItems,
     loadDone,
 
+    // Гэрийн ажил өгөх (UC10)
     addChores(input, memberIds) {
       if (live) {
         return run(() =>
@@ -516,6 +545,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const created = memberIds.map((memberId) => ({ ...input, id: ++nextId.current, memberId, createdOffset: 0 }));
       setChores((prev) => [...prev, ...created]);
     },
+    // Гэрийн ажил засах (UC11)
     updateChore(id, input) {
       if (live) {
         return run(() =>
@@ -530,6 +560,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       setChores((prev) => prev.map((c) => (c.id === id ? { ...c, ...input } : c)));
     },
+    // Гэрийн ажил устгах (UC11): хийсэн тэмдэглэл, зургийн хамт
     deleteChore(id) {
       if (live) {
         return run(async () => {
@@ -543,6 +574,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setChores((prev) => prev.filter((c) => c.id !== id));
       setDoneBy((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !k.startsWith(`${id}|`))));
     },
+    // Ажлыг хийсэн гэж тэмдэглэх / болиулах (UC04). Хадгалж чадаагүй бол буцаана
     toggleDone(choreId, dayOffset, by) {
       const key = `${choreId}|${dayOffset}`;
       const before = doneBy[key];
@@ -565,21 +597,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           }),
       );
     },
+    // Хийсэн ажлын зураг оруулах
     uploadPhoto(choreId, dayOffset, file) {
       if (!live) return setError("Зураг оруулах нь Supabase холбогдсон үед л ажиллана.");
       if (user.familyId === null) return;
       const familyId = user.familyId;
       run(() => uploadChorePhoto(sb(), file, { familyId, choreId, date: dateOf(dayOffset) }));
     },
+    // Хийсэн ажлын зураг хасах
     removePhoto(choreId, dayOffset) {
       if (!live) return;
       run(() => removeChorePhoto(sb(), choreId, dateOf(dayOffset)));
     },
 
+    // Захиалга нэмэх (UC05)
     addItem(text, qty, by) {
       if (live) return run(() => db.addShoppingItem(sb(), { text, qty }));
       setItems((prev) => [...prev, { id: ++nextId.current, text, qty, orderedBy: by, got: false }]);
     },
+    // Барааг авсан / аваагүй болгох (UC06). Хадгалж чадаагүй бол буцаана
     toggleGot(id, by, at) {
       const item = items.find((s) => s.id === id);
       setItems((prev) =>
@@ -593,10 +629,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         () => setItems((prev) => prev.map((s) => (s.id === id ? item : s))),
       );
     },
+    // Захиалга устгах (UC05)
     deleteItem(id) {
       if (live) return run(() => db.deleteShoppingItem(sb(), id));
       setItems((prev) => prev.filter((s) => s.id !== id));
     },
+    // «Авсныг цэвэрлэх» (UC06): эрхгүй мөр үлдвэл мэдэгдэнэ
     clearGot() {
       if (live) {
         const gotCount = items.filter((s) => s.got).length;
@@ -614,6 +652,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }
 
+/** Хуудас, component дотроос өгөгдөл, үйлдлийг авах hook */
 export function useStore() {
   const store = useContext(StoreContext);
   if (!store) throw new Error("useStore-ийг StoreProvider дотор ашиглана");

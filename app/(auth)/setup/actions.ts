@@ -19,6 +19,7 @@ export async function adminExists(): Promise<boolean> {
   return !!error || (count ?? 0) > 0;
 }
 
+/** Анхны админ үүсгэнэ. Утгыг сервер дээр дахин шалгана: хөтчийн шалгалтыг тойрч болдог */
 export async function createFirstAdmin(input: { username: string; name: string; pin: string }): Promise<Result> {
   const username = input.username.trim().toLowerCase();
   const name = input.name.trim();

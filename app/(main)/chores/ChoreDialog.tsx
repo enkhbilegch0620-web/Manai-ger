@@ -28,16 +28,19 @@ export default function ChoreDialog({
   onCreate: (input: ChoreInput, memberIds: number[]) => void;
   onUpdate: (id: number, input: ChoreInput & { memberId: number | null }) => void;
 }) {
+  // chore ирсэн бол засах, ирээгүй бол шинээр өгөх горим
   const editing = !!chore;
   const [mode, setMode] = useState<Mode>(chore?.mode ?? "daily");
   const [days, setDays] = useState<number[]>(chore?.days ?? []);
   const [error, setError] = useState("");
   const defaultDate = toISODate(addDays(today, chore?.onceOffset ?? 0));
 
+  // Гараг сонгох / болиулах
   function toggleDay(d: number) {
     setDays((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d].sort()));
   }
 
+  // «Хадгалах» дарахад: нэр, гишүүн, гараг, огноог шалгаад (Дүрэм 9) шинээр өгөх эсвэл засна
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
@@ -127,6 +130,7 @@ export default function ChoreDialog({
           </div>
         </fieldset>
 
+        {/* Зөвхөн «Сонгосон гарагуудад» үед */}
         {mode === "weekly" && (
           <fieldset>
             <legend className="mb-2 text-[13px] font-semibold">Гарагууд</legend>
@@ -149,6 +153,7 @@ export default function ChoreDialog({
           </fieldset>
         )}
 
+        {/* Зөвхөн «Нэг удаа» үед */}
         {mode === "once" && <Field label="Өдөр" id="onceDate" name="onceDate" type="date" defaultValue={defaultDate} />}
 
         <ErrorText>{error}</ErrorText>
