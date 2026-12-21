@@ -13,6 +13,7 @@ import { USE_MOCK } from "@/lib/auth-shared";
 import * as adminDb from "@/lib/db/admin";
 import * as db from "@/lib/db/queries";
 import { chores as mockChores, families as mockFamilies, members as mockMembers, shopping as mockShopping, type Role } from "@/lib/mock-data";
+import { userMessage } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 
 export type AdminFamily = { id: number; name: string };
@@ -27,7 +28,6 @@ export const STATS_DAYS = 7;
 export const USERNAME_RE = /^[a-z0-9_.]{3,30}$/;
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const mockAdmin = mockMembers.find((m) => m.role === "admin")!;
 const toAdminMember = (m: (typeof mockMembers)[number]): AdminMember => ({
@@ -62,6 +62,8 @@ export function useAdmin() {
   /** null: ачаалж байгаа эсвэл уншиж чадаагүй */
   const [stats, setStats] = useState<Stats | null>(live ? null : mockStats);
   const [loading, setLoading] = useState(live);
+  const [loadError, setLoadError] = useState("");
+  const loadedRef = useRef(false);
   const [error, setError] = useState("");
 
   const reload = useCallback(async () => {
@@ -85,9 +87,12 @@ export function useAdmin() {
       setFamilies(fam.data as AdminFamily[]);
       setMembers(all.filter((m) => m.role !== "admin"));
       setStats(nextStats);
+      loadedRef.current = true;
+      setLoadError("");
+      setLoading(false);
     } catch (e) {
-      setError(message(e));
-    } finally {
+      if (loadedRef.current) setError(userMessage(e));
+      else setLoadError(userMessage(e));
       setLoading(false);
     }
   }, [router]);
@@ -103,7 +108,7 @@ export function useAdmin() {
     try {
       await op();
     } catch (e) {
-      err = message(e);
+      err = userMessage(e);
     }
     await reload();
     return err;
@@ -117,8 +122,13 @@ export function useAdmin() {
   }
 
   return {
-    live, loading, error, me, families, members, stats,
+    live, loading, loadError, error, me, families, members, stats,
     clearError: () => setError(""),
+    retry() {
+      setLoadError("");
+      setLoading(true);
+      void reload();
+    },
     membersOf: (familyId: number) => members.filter((m) => m.familyId === familyId),
 
     /** Шинэ гэр бүл. Алдааны мессеж буцаана (хоосон бол амжилттай). */

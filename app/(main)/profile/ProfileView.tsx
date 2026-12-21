@@ -6,8 +6,8 @@ import PlanDialog from "@/components/PlanDialog";
 import DayDialog from "./DayDialog";
 import { useStore } from "@/lib/store";
 import { addDays, toISODate, useToday } from "@/lib/useToday";
-import LogoutButton from "@/components/LogoutButton";
-import { Avatar, Button, Card, CardTitle, Field, buttonClass } from "@/components/ui";
+import { PageSkeleton } from "@/components/PageState";
+import { Avatar, Button, Card, CardTitle, Field, linkClass } from "@/components/ui";
 import { ROLE_NAMES, WEEKDAYS, familyName, finishTime, type Plan } from "@/lib/mock-data";
 
 type Dialog = { kind: "name" | "plan" } | { kind: "day"; weekday: number } | { kind: "delete"; plan: Plan };
@@ -17,7 +17,7 @@ export default function ProfileView() {
   const today = useToday();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = () => setDialog(null);
-  if (!today) return <div aria-busy="true" />;
+  if (!today) return <PageSkeleton />;
   const week = schedules[user.id] ?? {};
   const myPlans = plans.filter((p) => p.memberId === user.id).sort((a, b) => a.dayOffset - b.dayOffset || a.from.localeCompare(b.from));
 
@@ -55,7 +55,6 @@ export default function ProfileView() {
           <Button variant="secondary" type="button" onClick={() => setDialog({ kind: "name" })}>
             Нэр засах
           </Button>
-          <LogoutButton className={buttonClass("secondary")} />
         </div>
       </Card>
 
@@ -71,7 +70,7 @@ export default function ProfileView() {
                 <span className={`hidden w-[150px] shrink-0 sm:block ${type ? "" : "text-muted"}`}>{type ?? "Оруулаагүй"}</span>
                 <span className="flex-1 font-semibold">{s && s.place !== "off" ? [s.start, finishTime(s)].filter(Boolean).join("–") || "Цаг оруулаагүй" : s ? "—" : ""}</span>
                 {s?.place === "school" && <span className="hidden text-muted sm:block">{s.lessons.length} хичээл</span>}
-                <Button variant={s ? "secondary" : "primary"} type="button" className="h-8 px-3 text-[13px]" onClick={() => setDialog({ kind: "day", weekday: i + 1 })}>
+                <Button variant={s ? "secondary" : "primary"} type="button" className="h-9 w-[84px] text-[13px]" onClick={() => setDialog({ kind: "day", weekday: i + 1 })}>
                   {s ? "Засах" : "Оруулах"}
                 </Button>
               </li>
@@ -92,13 +91,13 @@ export default function ProfileView() {
                 {p.to && `–${p.to}`}
               </span>
               <span className="flex-1">{p.text}</span>
-              <button type="button" onClick={() => setDialog({ kind: "delete", plan: p })} className="text-[13px] font-semibold text-danger hover:underline">
+              <button type="button" onClick={() => setDialog({ kind: "delete", plan: p })} className={`${linkClass} text-danger`}>
                 Устгах
               </button>
             </li>
           ))}
         </ul>
-        <button type="button" onClick={() => setDialog({ kind: "plan" })} className="mt-1 text-[13px] font-semibold hover:underline">
+        <button type="button" onClick={() => setDialog({ kind: "plan" })} className={`${linkClass} mt-0!`}>
           + Тарсны дараах ажил нэмэх
         </button>
       </Card>
