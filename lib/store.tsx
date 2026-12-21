@@ -25,7 +25,7 @@ import {
 import { readDemoMember } from "@/lib/demo-member";
 import {
   chores as initialChores, shopping as initialShopping, schedules as initialSchedules,
-  plans as initialPlans, members as initialMembers, currentUser, type Member, type Plan,
+  plans as initialPlans, members as initialMembers, currentUser, familyName as mockFamilyName, type Member, type Plan,
   type DaySchedule, type Chore, type ShoppingItem,
 } from "@/lib/mock-data";
 import { userMessage } from "@/lib/errors";
@@ -68,6 +68,8 @@ type Store = {
   clearError: () => void;
 
   user: Member;
+  /** Нэвтэрсэн гишүүний гэр бүлийн нэр (Supabase горимд me()-ээс; жишээ горимд mock-data) */
+  familyName: string;
   members: Member[];
   memberName: (id: number | null) => string;
   schedules: typeof initialSchedules;
@@ -135,6 +137,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ShoppingItem[]>(live ? [] : initialShopping);
   const [members, setMembers] = useState<Member[]>(live ? [] : initialMembers);
   const [liveUser, setLiveUser] = useState<Member>(loadingUser);
+  const [liveFamilyName, setLiveFamilyName] = useState("");
   const [loading, setLoading] = useState(live);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
@@ -275,6 +278,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       if (stale()) return;
       setLiveUser(meMember);
+      setLiveFamilyName(me.familyName ?? "");
       setSchedules(week);
       setPlans(livePlans);
       setMembers(
@@ -412,6 +416,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const store: Store = {
     live, loading, loadError, error,
     saving: pending > 0,
+    familyName: live ? liveFamilyName : mockFamilyName(user.familyId),
     retry() {
       setLoadError("");
       setLoading(true);

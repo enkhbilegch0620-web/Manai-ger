@@ -8,12 +8,13 @@ import { useStore } from "@/lib/store";
 import { addDays, toISODate, useToday } from "@/lib/useToday";
 import { PageSkeleton } from "@/components/PageState";
 import { Avatar, Button, Card, CardTitle, Field, linkClass } from "@/components/ui";
-import { ROLE_NAMES, WEEKDAYS, familyName, finishTime, type Plan } from "@/lib/mock-data";
+import { ROLE_NAMES, WEEKDAYS, finishTime, type Plan } from "@/lib/mock-data";
+import { MAX } from "@/lib/limits";
 
 type Dialog = { kind: "name" | "plan" } | { kind: "day"; weekday: number } | { kind: "delete"; plan: Plan };
 
 export default function ProfileView() {
-  const { user, plans, schedules, rename, deletePlan, avatars, setAvatar } = useStore();
+  const { user, plans, schedules, rename, deletePlan, avatars, setAvatar, familyName } = useStore();
   const today = useToday();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = () => setDialog(null);
@@ -28,7 +29,8 @@ export default function ProfileView() {
         <div className="flex-1">
           <h1 className="text-[22px] font-extrabold">{user.name}</h1>
           <p className="text-[13px] text-muted">
-            {ROLE_NAMES[user.role]} · {familyName(user.familyId)}
+            {ROLE_NAMES[user.role]}
+            {familyName && ` · ${familyName}`}
           </p>
           <div className="mt-1 flex gap-3 text-[13px] font-semibold">
             <label className="cursor-pointer hover:underline focus-within:underline">
@@ -116,7 +118,7 @@ export default function ProfileView() {
             rename(name);
             close();
           }}>
-            <Field id="profile-name" name="name" label="Харагдах нэр" defaultValue={user.name} required pattern=".*\S.*" title="Нэрээ оруулна уу." />
+            <Field id="profile-name" name="name" label="Харагдах нэр" defaultValue={user.name} required maxLength={MAX.memberName} pattern=".*\S.*" title="Нэрээ оруулна уу." />
             <ModalFooter onCancel={close} />
           </form>
         </Modal>

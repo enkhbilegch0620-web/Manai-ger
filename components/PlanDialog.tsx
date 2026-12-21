@@ -5,6 +5,7 @@ import { Modal, ModalFooter } from "@/components/Modal";
 import { ErrorText, Field } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { addDays, offsetFromISO, toISODate } from "@/lib/useToday";
+import { MAX } from "@/lib/limits";
 
 export default function PlanDialog({ today, offset = 0, onClose }: { today: Date; offset?: number; onClose: () => void }) {
   const { addPlan } = useStore();
@@ -27,7 +28,7 @@ export default function PlanDialog({ today, offset = 0, onClose }: { today: Date
     <Modal title="Тарсны дараах ажил нэмэх" onClose={onClose}>
       <form onSubmit={submit}>
         <div className="grid gap-4">
-          <Field id="plan-text" name="text" label="Ажлын нэр" required />
+          <Field id="plan-text" name="text" label="Ажлын нэр" required maxLength={MAX.planText} />
           <Field id="plan-date" name="date" type="date" label="Огноо" defaultValue={toISODate(addDays(today, offset))} required />
           <div className="grid grid-cols-2 gap-3">
             <Field id="plan-from" name="from" type="time" label="Эхлэх цаг" required />

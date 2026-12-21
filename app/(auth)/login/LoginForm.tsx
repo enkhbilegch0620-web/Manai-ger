@@ -6,6 +6,7 @@ import Logo from "@/components/Logo";
 import { Button, ErrorText, inputClass } from "@/components/ui";
 import { checkName, createPin, login, type Role } from "@/lib/auth-api";
 import { PIN_RE, USE_MOCK } from "@/lib/auth-shared";
+import { MAX } from "@/lib/limits";
 
 // Нэвтрэх урсгал (UC02, activity A1):
 //   1. Нэр оруулах → 2а. PIN оруулах эсвэл 2б. PIN үүсгэх (анх удаа)
@@ -119,6 +120,7 @@ export default function LoginForm() {
               className={inputClass}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
+              maxLength={MAX.username}
               autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}

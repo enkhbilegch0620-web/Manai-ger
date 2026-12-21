@@ -6,6 +6,7 @@ import { Button, Card, PageTitle, inputClass, linkClass } from "@/components/ui"
 import { type ShoppingItem } from "@/lib/mock-data";
 import { useStore, type ShopFilter } from "@/lib/store";
 import { nowHM } from "@/lib/useToday";
+import { MAX } from "@/lib/limits";
 
 type Dialog = { kind: "delete"; item: ShoppingItem } | { kind: "clear" } | null;
 
@@ -105,6 +106,7 @@ export default function ShopView() {
               name="text"
               placeholder="Жишээ нь: Сүү"
               autoComplete="off"
+              maxLength={MAX.shopText}
               className={inputClass}
             />
           </div>
@@ -117,6 +119,7 @@ export default function ShopView() {
               name="qty"
               placeholder="2 л"
               autoComplete="off"
+              maxLength={MAX.shopQty}
               className={inputClass}
             />
           </div>
