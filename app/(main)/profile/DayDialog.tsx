@@ -3,16 +3,18 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Modal, ModalFooter } from "@/components/Modal";
 import { Button, ErrorText, Field } from "@/components/ui";
-import { WEEKDAYS, type DaySchedule, type SchoolLesson } from "@/lib/mock-data";
+import { WEEKDAYS, type DaySchedule, type Member, type SchoolLesson } from "@/lib/mock-data";
 import { useStore } from "@/lib/store";
 import { MAX } from "@/lib/limits";
 
 const emptyLesson: SchoolLesson = { name: "", start: "", end: "", room: "", teacher: "" };
 
-export default function DayDialog({ weekday, onClose }: { weekday: number; onClose: () => void }) {
+/** member өгвөл өөрийнхөө оронд тэр гишүүний хуваарийг оруулна (анх нэвтрээгүй гишүүн, Дүрэм 14). */
+export default function DayDialog({ weekday, member, onClose }: { weekday: number; member?: Member; onClose: () => void }) {
   const { user, schedules, saveDay } = useStore();
-  const day: DaySchedule | undefined = schedules[user.id]?.[weekday];
-  const child = user.role === "child";
+  const target = member ?? user;
+  const day: DaySchedule | undefined = schedules[target.id]?.[weekday];
+  const child = target.role === "child";
   const [rest, setRest] = useState(day?.place === "off");
   const [start, setStart] = useState(day && day.place !== "off" ? day.start : "");
   const [end, setEnd] = useState(day && day.place !== "off" ? day.end : "");
@@ -27,7 +29,7 @@ export default function DayDialog({ weekday, onClose }: { weekday: number; onClo
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (rest) {
-      saveDay(weekday, { place: "off" });
+      saveDay(weekday, { place: "off" }, target.id);
     } else {
       if (start && end && end <= start) return setError("Тарах цаг эхлэх цагаас хойш байна.");
       if (!child && !end) return setError("Ажил тарах цагаа оруулна уу.");
@@ -38,16 +40,16 @@ export default function DayDialog({ weekday, onClose }: { weekday: number; onClo
         const saved = lessons.map(({ name, start, end, room, teacher }) => ({
           name: name.trim(), start, end, room: room.trim(), teacher: teacher.trim(),
         })).sort((a, b) => a.start.localeCompare(b.start));
-        saveDay(weekday, { place: "school", start, end, lessons: saved });
+        saveDay(weekday, { place: "school", start, end, lessons: saved }, target.id);
       } else {
-        saveDay(weekday, { place: "work", start, end });
+        saveDay(weekday, { place: "work", start, end }, target.id);
       }
     }
     onClose();
   }
 
   return (
-    <Modal title={`${WEEKDAYS[weekday - 1]} гарагийн хуваарь`} onClose={onClose} size={child ? "lg" : "md"}>
+    <Modal title={`${WEEKDAYS[weekday - 1]} гарагийн хуваарь`} sub={member?.name} onClose={onClose} size={child ? "lg" : "md"}>
       <form onSubmit={submit}>
         <div className="grid gap-4">
           <label className="flex items-center gap-2"><input type="checkbox" checked={rest} onChange={(e) => setRest(e.target.checked)} />Амралтын өдөр</label>

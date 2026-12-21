@@ -2,14 +2,16 @@
 
 import { useState } from "react";
 import { PageSkeleton } from "@/components/PageState";
-import { Avatar, Card, PageTitle } from "@/components/ui";
-import { ROLE_NAMES, WEEKDAYS, WEEKDAYS_SHORT, finishTime, weekdayOf } from "@/lib/mock-data";
+import DayDialog from "@/app/(main)/profile/DayDialog";
+import { Avatar, Card, PageTitle, linkClass } from "@/components/ui";
+import { ROLE_NAMES, WEEKDAYS, WEEKDAYS_SHORT, finishTime, weekdayOf, type Member } from "@/lib/mock-data";
 import { useStore } from "@/lib/store";
 import { useToday } from "@/lib/useToday";
 
 export default function ScheduleView() {
   const today = useToday();
   const [selection, select] = useState<number | null>(null);
+  const [editing, setEditing] = useState<Member | null>(null);
   const { user, members, schedules, avatars } = useStore();
   if (!today) return <PageSkeleton />;
   const weekday = selection ?? weekdayOf(today);
@@ -39,12 +41,21 @@ export default function ScheduleView() {
               <li key={member.id} className="flex items-center gap-3 py-3">
                 <Avatar name={member.name} src={avatars[member.id]} />
                 <div className="min-w-0 flex-1"><b>{member.name}</b><div className="text-xs text-muted">{ROLE_NAMES[member.role]}</div></div>
-                <span className="text-right text-sm font-semibold">{status}</span>
+                <div className="text-right">
+                  <span className="block text-sm font-semibold">{status}</span>
+                  {/* Анх нэвтрээгүй гишүүний хуваарийг гэр бүлийнхэн нь оруулна (Дүрэм 14) */}
+                  {!member.hasPin && member.id !== user.id && (
+                    <button type="button" onClick={() => setEditing(member)} aria-label={`${member.name}: хуваарь ${day ? "засах" : "оруулах"}`} className={linkClass}>
+                      {day ? "Хуваарь засах" : "Хуваарь оруулах"}
+                    </button>
+                  )}
+                </div>
               </li>
             );
           })}
         </ul>
       </Card>
+      {editing && <DayDialog weekday={weekday} member={editing} onClose={() => setEditing(null)} />}
     </div>
   );
 }

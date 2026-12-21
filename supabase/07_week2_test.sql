@@ -19,6 +19,9 @@ begin
   update public.chores     set once_date = once_date + d where once_date is not null;
   update public.chore_done set done_date = done_date + d;
   update public.plans      set plan_date = plan_date + d;
+  -- Ээжийн тэмдэглэгээ (бусдын нэрээр тэмдэглэхийг 14-өөр хориглосон тул энд бэлдэнэ)
+  insert into public.chore_done (chore_id, done_date, done_by)
+  values (2, current_date + 7, '00000000-0000-4000-a000-000000000012');
 end $$;
 
 -- =====================================================================
@@ -111,9 +114,7 @@ begin
   if v is distinct from false then raise exception 'FAIL: toggle → false'; end if;
   raise notice 'OK: toggle_chore_done() — хийсэн / болиулах';
 
-  -- Ээжийн тэмдэглэсэн чагтыг хүүхэд болиулж чадахгүй
-  insert into public.chore_done (chore_id, done_date, done_by)
-  values (2, current_date + 7, '00000000-0000-4000-a000-000000000012');
+  -- Ээжийн тэмдэглэсэн чагтыг (дээр бэлдсэн) хүүхэд болиулж чадахгүй
   begin
     perform public.toggle_chore_done(2, current_date + 7);
     raise exception 'FAIL: хүүхэд ээжийн тэмдэглэгээг болиулав';

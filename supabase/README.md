@@ -149,16 +149,9 @@ await supabaseAdmin.auth.admin.deleteUser(id)
 
 ---
 
-## 6. 6-р долоо хоногт: туршилтын өгөгдлийг цэвэрлэх
+## 6. 5, 6-р долоо хоног: аюулгүй байдал, цэвэрлэгээ, нөөцлөлт
 
-Эхлээд жинхэнэ админы бүртгэлийг үүсгэнэ (сүүлийн админыг устгах боломжгүй). Дараа нь:
-
-```sql
-delete from public.families where name in ('Батын гэр', 'Дорждын гэр');
-delete from auth.users where id::text like '00000000-0000-4000-a000-%';
-```
-
-Нөөц хуулбар: **Database → Backups**, эсвэл `supabase db dump`.
+Дараалал, заавар: [`WEEK5-6.md`](WEEK5-6.md) (`14`–`19` файлууд).
 
 ---
 
