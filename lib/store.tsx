@@ -73,7 +73,8 @@ type Store = {
   schedules: typeof initialSchedules;
   plans: Plan[];
   rename: (name: string) => void;
-  saveDay: (weekday: number, day: DaySchedule) => void;
+  /** Нэг гарагийн хуваарь хадгалах: өөрийн, эсвэл анх нэвтрээгүй гишүүний (Дүрэм 14) */
+  saveDay: (weekday: number, day: DaySchedule, memberId?: number) => void;
   addPlan: (plan: Omit<Plan, "id" | "memberId">) => void;
   deletePlan: (id: number) => void;
   chores: Chore[];
@@ -431,10 +432,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (rows.length === 0) throw new Error("Нэрийг хадгалж чадсангүй.");
       });
     },
-    saveDay(weekday, day) {
-      setSchedules((prev) => ({ ...prev, [user.id]: { ...prev[user.id], [weekday]: day } }));
+    saveDay(weekday, day, member = user.id) {
+      setSchedules((prev) => ({ ...prev, [member]: { ...prev[member], [weekday]: day } }));
       if (!live) return;
-      const memberId = toUuid(user.id)!;
+      const memberId = toUuid(member)!;
       const wd = weekday as db.Weekday;
       run(async () => {
         await db.saveScheduleDay(sb(), {
@@ -442,8 +443,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           start: day.place === "off" ? undefined : day.start,
           end: day.place === "off" ? undefined : day.end,
         });
-        // Хичээлүүдийг бүхэлд нь сольно (зөвхөн сургуулийн өдөрт үлдэнэ)
-        db.unwrap(await sb().from("lessons").delete().eq("member_id", memberId).eq("weekday", wd));
+        // Хичээлүүдийг бүхэлд нь сольно (зөвхөн сургуулийн өдөрт үлдэнэ).
+        // Шинийг нь нэмсний дараа хуучныг устгана: дундуур нь холболт тасарвал хичээл алга болохгүй.
+        const old = db.unwrap<{ id: number }[]>(await sb().from("lessons").select("id").eq("member_id", memberId).eq("weekday", wd));
         if (day.place === "school" && day.lessons.length > 0) {
           db.unwrap(
             await sb().from("lessons").insert(
@@ -454,6 +456,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             ),
           );
         }
+        if (old.length > 0) db.unwrap(await sb().from("lessons").delete().in("id", old.map((l) => l.id)));
       });
     },
     addPlan(plan) {

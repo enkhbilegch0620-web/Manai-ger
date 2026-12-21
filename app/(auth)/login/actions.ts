@@ -24,6 +24,8 @@ export async function setFirstPin(username: string, pin: string): Promise<{ ok: 
   const { error: pwError } = await admin.auth.admin.updateUserById(profile.id, { password: toPassword(pin) });
   if (pwError) return { ok: false, error: "PIN хадгалж чадсангүй. Дахин оролдоно уу." };
 
-  await admin.from("profiles").update({ pin_set: true }).eq("id", profile.id);
+  // pin_set хадгалагдахгүй бол нэрийг нь мэддэг хүн PIN-ийг дахин тавьж чадах тул алдааг заавал мэдэгдэнэ
+  const { error: flagError } = await admin.from("profiles").update({ pin_set: true }).eq("id", profile.id);
+  if (flagError) return { ok: false, error: "PIN хадгалж чадсангүй. Дахин оролдоно уу." };
   return { ok: true };
 }

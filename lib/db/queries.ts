@@ -420,7 +420,8 @@ export async function saveScheduleDay(sb: SupabaseClient, s: ScheduleDayInput): 
         place: s.place,
         start_time: s.start || null,
         end_time: s.end || null,
-        note: s.note?.trim() || null,
+        // note өгөөгүй бол хадгалсан тэмдэглэлийг хэвээр үлдээнэ
+        ...(s.note === undefined ? {} : { note: s.note.trim() || null }),
       },
       { onConflict: "member_id,weekday" },
     ),
