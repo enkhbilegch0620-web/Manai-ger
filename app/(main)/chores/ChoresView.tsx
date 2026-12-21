@@ -2,16 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/Modal";
-import { Avatar, Button, Card, Tag } from "@/components/ui";
+import { Avatar, Button, Card, PageTitle, Tag, inputClass, linkClass } from "@/components/ui";
 import { ROLE_NAMES, freqText, type Chore } from "@/lib/mock-data";
 import { useStore, type ChoreFilter } from "@/lib/store";
 import { useToday } from "@/lib/useToday";
 import ChoreDialog from "./ChoreDialog";
 
 type Dialog = { kind: "create"; preselect?: number } | { kind: "edit"; chore: Chore } | { kind: "delete"; chore: Chore } | null;
-
-const inputClass =
-  "h-10 w-full rounded-md border border-line bg-white px-3 text-base placeholder:text-muted focus:outline-2 focus:outline-dark";
 
 const MODES: [Chore["mode"], string][] = [
   ["daily", "Өдөр бүр"],
@@ -93,11 +90,11 @@ export default function ChoresView() {
       <span className="min-w-0 flex-1 font-semibold">{c.title}</span>
       <Tag>{freqText(c, today)}</Tag>
       {parent && (
-        <span className="flex gap-3">
-          <button type="button" onClick={() => setDialog({ kind: "edit", chore: c })} className="text-[13px] font-semibold hover:underline">
+        <span className="flex gap-4">
+          <button type="button" onClick={() => setDialog({ kind: "edit", chore: c })} className={linkClass}>
             Засах
           </button>
-          <button type="button" onClick={() => setDialog({ kind: "delete", chore: c })} className="text-[13px] font-semibold text-danger hover:underline">
+          <button type="button" onClick={() => setDialog({ kind: "delete", chore: c })} className={`${linkClass} text-danger`}>
             Устгах
           </button>
         </span>
@@ -108,10 +105,7 @@ export default function ChoresView() {
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[26px] leading-tight font-extrabold sm:text-[32px]">Гэрийн ажил</h1>
-          <p className="mt-1 text-muted">{parent ? "Гишүүн бүрийн ажил" : "Өөрт оноогдсон ажлаа «Нүүр» хэсгээс тэмдэглэнэ"}</p>
-        </div>
+        <PageTitle sub={parent ? "Гишүүн бүрийн ажил" : "Өөрт оноогдсон ажлаа «Нүүр» хэсгээс тэмдэглэнэ"}>Гэрийн ажил</PageTitle>
         {parent && (
           <Button type="button" onClick={() => setDialog({ kind: "create" })} className="h-10">
             + Хэд хэдэн гишүүнд ажил өгөх
@@ -120,8 +114,8 @@ export default function ChoresView() {
       </div>
 
       <Card className="mb-5">
-        <form role="search" onSubmit={(e) => e.preventDefault()} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px_160px]">
-          <div>
+        <form role="search" onSubmit={(e) => e.preventDefault()} className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_180px_160px]">
+          <div className="col-span-2 sm:col-span-1">
             <label htmlFor="chore-q" className="mb-1.5 block text-[13px] font-semibold">
               Хайх
             </label>
@@ -209,7 +203,7 @@ export default function ChoresView() {
                     <button
                       type="button"
                       onClick={() => setDialog({ kind: "create", preselect: m.id })}
-                      className="mt-2 text-[13px] font-semibold hover:underline"
+                      className={`${linkClass} mt-1!`}
                     >
                       + {m.name}-д ажил өгөх
                     </button>

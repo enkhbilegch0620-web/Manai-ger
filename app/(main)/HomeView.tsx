@@ -3,7 +3,8 @@
 import PlanDialog from "@/components/PlanDialog";
 import Link from "next/link";
 import { useState } from "react";
-import { Avatar, Card, CardTitle, Tag } from "@/components/ui";
+import { PageSkeleton } from "@/components/PageState";
+import { Avatar, Card, CardTitle, PageTitle, Tag, linkClass } from "@/components/ui";
 import { WEEKDAYS, WEEKDAYS_SHORT, choresOn, weekdayOf } from "@/lib/mock-data";
 import { useStore } from "@/lib/store";
 import { addDays, nowHM, useToday } from "@/lib/useToday";
@@ -57,7 +58,7 @@ export default function HomeView() {
   const store = useStore();
   const { user, memberName, plans } = store;
 
-  if (!today) return <div className="h-96" aria-busy="true" />;
+  if (!today) return <PageSkeleton />;
 
   const day = addDays(today, offset);
   const wd = weekdayOf(day);
@@ -77,12 +78,12 @@ export default function HomeView() {
 
   return (
     <div>
-      <p className="text-[13px] text-muted">
+      <p className="mb-1 text-[13px] text-muted">
         {WEEKDAYS[wd - 1]}, {day.getMonth() + 1} сарын {day.getDate()}
       </p>
-      <h1 className="mt-1 text-[26px] leading-tight font-extrabold sm:text-[32px]">
-        {isToday ? "Өнөөдрийн" : `${WEEKDAYS[wd - 1]} гарагийн`} гэр бүлийн өдөр.
-      </h1>
+      <PageTitle>
+        {isToday ? "Өнөөдрийн" : `${WEEKDAYS[wd - 1]} гарагийн`} гэр бүлийн өдөр
+      </PageTitle>
 
       <div role="group" aria-label="Өдөр сонгох" className="mt-5 mb-6 flex flex-wrap gap-2">
         {Array.from({ length: 7 }, (_, i) => {
@@ -94,7 +95,7 @@ export default function HomeView() {
               type="button"
               aria-pressed={on}
               onClick={() => setOffset(i)}
-              className={`h-8 rounded-full border px-3.5 text-[13px] font-semibold ${on ? "border-dark bg-dark text-white" : "border-line bg-white hover:bg-bg"}`}
+              className={`h-9 rounded-full border px-3.5 text-[13px] font-semibold ${on ? "border-dark bg-dark text-white" : "border-line bg-white hover:bg-bg"}`}
             >
               {i === 0 ? "Өнөөдөр" : `${WEEKDAYS_SHORT[weekdayOf(d) - 1]} ${d.getDate()}`}
             </button>
@@ -112,27 +113,29 @@ export default function HomeView() {
             <ul className="mt-2 divide-y divide-soft">
               {list.length === 0 && <li className="py-3 text-muted">Энэ өдөр гэрийн ажил алга.</li>}
               {list.map(({ c, by }) => (
-                <li key={c.id} className="flex items-center gap-3 py-2.5">
-                  <input
-                    type="checkbox"
-                    checked={!!by}
-                    onChange={() => toggleChore(c.id)}
-                    aria-label={c.title}
-                    className="size-[18px] shrink-0 cursor-pointer accent-dark"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className={`font-semibold ${by ? "text-muted line-through" : ""}`}>{c.title}</div>
-                    <div className="text-xs text-muted">
-                      {by ? `${memberName(by)} хийсэн` : c.memberId ? memberName(c.memberId) : "Хэн ч хийж болно"}
+                <li key={c.id} className="flex items-center gap-3">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2.5">
+                    <input
+                      type="checkbox"
+                      checked={!!by}
+                      onChange={() => toggleChore(c.id)}
+                      aria-label={c.title}
+                      className="size-[18px] shrink-0 cursor-pointer accent-dark"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className={`font-semibold ${by ? "text-muted line-through" : ""}`}>{c.title}</div>
+                      <div className="text-xs text-muted">
+                        {by ? `${memberName(by)} хийсэн` : c.memberId ? memberName(c.memberId) : "Хэн ч хийж болно"}
+                      </div>
                     </div>
-                  </div>
+                  </label>
                   {by && store.live && <ChorePhoto choreId={c.id} offset={offset} title={c.title} canEdit={by === user.id || user.role === "parent"} />}
                   <Avatar name={c.memberId ? memberName(c.memberId) : "—"} src={c.memberId ? store.avatars[c.memberId] : undefined} />
                 </li>
               ))}
             </ul>
             {user.role === "parent" && (
-              <Link href="/chores" className="mt-2 inline-block text-[13px] font-semibold hover:underline">
+              <Link href="/chores" className={`${linkClass} mt-1!`}>
                 + Ажил өгөх
               </Link>
             )}
@@ -141,26 +144,28 @@ export default function HomeView() {
           <Card>
             <div className="flex items-start justify-between gap-3">
               <CardTitle eyebrow="Дэлгүүр" title="Авах зүйлс" />
-              <Link href="/shop" className="text-[13px] font-semibold whitespace-nowrap hover:underline">
+              <Link href="/shop" className={`${linkClass} whitespace-nowrap`}>
                 Захиалга нэмэх ›
               </Link>
             </div>
             <ul className="mt-2 divide-y divide-soft">
               {items.length === 0 && <li className="py-3 text-muted">Авах зүйл алга.</li>}
               {items.map((s) => (
-                <li key={s.id} className="flex items-center gap-3 py-2.5">
-                  <input
-                    type="checkbox"
-                    onChange={() => markGot(s.id)}
-                    aria-label={`${s.text} авсан`}
-                    className="size-[18px] shrink-0 cursor-pointer accent-dark"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="font-semibold">
-                      {s.qty} {s.text}
+                <li key={s.id} className="flex items-center gap-3">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2.5">
+                    <input
+                      type="checkbox"
+                      onChange={() => markGot(s.id)}
+                      aria-label={`${s.text} авсан`}
+                      className="size-[18px] shrink-0 cursor-pointer accent-dark"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold">
+                        {s.qty} {s.text}
+                      </div>
+                      <div className="text-xs text-muted">{memberName(s.orderedBy)} захисан</div>
                     </div>
-                    <div className="text-xs text-muted">{memberName(s.orderedBy)} захисан</div>
-                  </div>
+                  </label>
                   <Avatar name={memberName(s.orderedBy)} src={s.orderedBy ? store.avatars[s.orderedBy] : undefined} />
                 </li>
               ))}
@@ -201,7 +206,7 @@ export default function HomeView() {
                 </li>
               ))}
             </ul>
-            <button type="button" onClick={() => setAddingPlan(true)} className="mt-1 inline-block text-[13px] font-semibold hover:underline">
+            <button type="button" onClick={() => setAddingPlan(true)} className={`${linkClass} mt-0!`}>
               + Тарсны дараах ажил нэмэх
             </button>
             {addingPlan && <PlanDialog today={today} offset={offset} onClose={() => setAddingPlan(false)} />}

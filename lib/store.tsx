@@ -28,6 +28,7 @@ import {
   plans as initialPlans, members as initialMembers, currentUser, type Member, type Plan,
   type DaySchedule, type Chore, type ShoppingItem,
 } from "@/lib/mock-data";
+import { userMessage } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import { addDays, offsetFromISO, toISODate } from "@/lib/useToday";
 
@@ -53,7 +54,14 @@ export type ShopFilter = { q: string; status: "all" | "pending" | "got"; ordered
 type Store = {
   /** true = Supabase-тэй холбогдсон, false = жишээ өгөгдөл */
   live: boolean;
+  /** Анхны уншилт дуусаагүй байна */
   loading: boolean;
+  /** Анхны уншилт амжилтгүй болсон шалтгаан (хоосон бол амжилттай) */
+  loadError: string;
+  /** Анхны уншилтыг дахин оролдох */
+  retry: () => void;
+  /** Supabase руу бичиж байна */
+  saving: boolean;
   /** Сүүлийн алдааны мессеж (хоосон бол алдаагүй) */
   error: string;
   clearError: () => void;
@@ -95,7 +103,6 @@ type Store = {
 
 const StoreContext = createContext<Store | null>(null);
 
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const hm = (iso: string | null) => {
   if (!iso) return undefined;
   const d = new Date(iso);
@@ -126,7 +133,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [members, setMembers] = useState<Member[]>(live ? [] : initialMembers);
   const [liveUser, setLiveUser] = useState<Member>(loadingUser);
   const [loading, setLoading] = useState(live);
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
+  const [pending, setPending] = useState(0);
 
   const signedIn = useSyncExternalStore(subscribeToLogin, readDemoMember, serverMember);
   const user = live ? liveUser : (members.find((m) => m.id === signedIn.id) ?? signedIn);
@@ -139,6 +148,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const uuidOf = useRef(new Map<number, string>());
   /** Хийсэн тэмдэглэлийн огноог тооцох «өнөөдөр» (хөтчийн цагаар, сүүлийн уншилтын үеийнх) */
   const todayRef = useRef<Date | null>(null);
+  /** Нэг ч удаа амжилттай уншсан эсэх */
+  const loadedRef = useRef(false);
+  /** Сүүлийн уншилтын дугаар: дараа нь шинэ уншилт эсвэл бичилт эхэлсэн бол хуучин үр дүнг хаяна */
+  const loadSeq = useRef(0);
+  /** Дуусаагүй бичилтийн тоо */
+  const writes = useRef(0);
 
   const sb = () => (sbRef.current ??= createClient());
   const toUuid = (n: number | null) => {
@@ -151,6 +166,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   /** Supabase-ээс бүх өгөгдлийг дахин уншина. */
   const reload = useCallback(async () => {
+    const seq = ++loadSeq.current;
+    const stale = () => seq !== loadSeq.current;
     const client = (sbRef.current ??= createClient());
     const today = addDays(new Date(), 0);
     todayRef.current = today;
@@ -168,8 +185,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       // Нэвтрээгүй бол /login руу (нэвтрээгүй хүн me() функцийг дуудах эрхгүй)
       const { data: session } = await client.auth.getSession();
       const me = session.session ? await db.getMe(client) : null;
+      if (stale()) return;
       if (!me) {
-        router.replace("/login");
+        router.replace("/login"); // шилжих хүртэл ачаалж буй төлөв хэвээр
         return;
       }
       const meMember: Member = {
@@ -180,6 +198,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         // Админ гэр бүлгүй тул гэрийн ажил, захиалгыг ашиглахгүй (Дүрэм 7)
         setLiveUser(meMember);
         setMembers([meMember]);
+        loadedRef.current = true;
+        setLoading(false);
         return;
       }
 
@@ -250,6 +270,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return off === null ? [] : [{ id: p.id, memberId: num(p.member_id)!, dayOffset: off, from: t5(p.from_time), to: t5(p.to_time), text: p.text }];
       });
 
+      if (stale()) return;
       setLiveUser(meMember);
       setSchedules(week);
       setPlans(livePlans);
@@ -278,9 +299,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           got: s.got, gotBy: num(s.gotBy), gotAt: hm(s.gotAt),
         })),
       );
+      loadedRef.current = true;
+      setLoading(false);
     } catch (e) {
-      setError(message(e));
-    } finally {
+      if (stale()) return;
+      // Анхны уншилт бол хуудсыг бүхэлд нь, дараагийнх бол зөвхөн дээд талын мессежээр мэдэгдэнэ
+      if (loadedRef.current) setError(userMessage(e));
+      else setLoadError(userMessage(e));
       setLoading(false);
     }
   }, [router]);
@@ -289,15 +314,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (live) void reload();
   }, [live, reload]);
 
-  /** Supabase руу бичээд дахин уншина. Алдаа гарвал мессежийг дээд талд харуулна. */
-  const run = (op: () => Promise<unknown>) => {
+  /**
+   * Supabase руу бичээд дахин уншина. Алдаа гарвал мессежийг дээд талд харуулна.
+   * undo: дэлгэцэд урьдчилж харуулсан өөрчлөлтийг буцаана (холболт тасарсан үед дахин уншиж чадахгүй).
+   */
+  const run = (op: () => Promise<unknown>, undo?: () => void) => {
+    setError("");
+    loadSeq.current++; // явж буй уншилт энэ өөрчлөлтийг мэдэхгүй тул хаяна
+    writes.current++;
+    setPending((n) => n + 1);
     void (async () => {
       try {
         await op();
       } catch (e) {
-        setError(message(e));
+        undo?.();
+        setError(userMessage(e));
       }
-      await reload();
+      writes.current--;
+      // Дараалан хэд хэдэн зүйл тэмдэглэвэл хамгийн сүүлийнх нь дууссаны дараа нэг л удаа уншина
+      if (writes.current === 0) await reload();
+      setPending((n) => n - 1);
     })();
   };
 
@@ -349,7 +385,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const store: Store = {
-    live, loading, error,
+    live, loading, loadError, error,
+    saving: pending > 0,
+    retry() {
+      setLoadError("");
+      setLoading(true);
+      void reload();
+    },
     clearError: () => setError(""),
     user, members, schedules, plans,
     memberName: (id) => members.find((m) => m.id === id)?.name ?? "—",
@@ -474,15 +516,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     toggleDone(choreId, dayOffset, by) {
       const key = `${choreId}|${dayOffset}`;
-      if (live) {
-        return run(() => toggleChoreDoneWithPhoto(sb(), choreId, dateOf(dayOffset), key in photos && key in doneBy));
-      }
+      const before = doneBy[key];
+      // Дарсан даруйд дэлгэцэд харуулна
       setDoneBy((prev) => {
         const next = { ...prev };
         if (key in next) delete next[key];
         else next[key] = by;
         return next;
       });
+      if (!live) return;
+      run(
+        () => toggleChoreDoneWithPhoto(sb(), choreId, dateOf(dayOffset), key in photos && key in doneBy),
+        () =>
+          setDoneBy((prev) => {
+            const next = { ...prev };
+            if (before === undefined) delete next[key];
+            else next[key] = before;
+            return next;
+          }),
+      );
     },
     uploadPhoto(choreId, dayOffset, file) {
       if (!live) return setError("Зураг оруулах нь Supabase холбогдсон үед л ажиллана.");
@@ -500,14 +552,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setItems((prev) => [...prev, { id: ++nextId.current, text, qty, orderedBy: by, got: false }]);
     },
     toggleGot(id, by, at) {
-      if (live) {
-        const item = items.find((s) => s.id === id);
-        return run(() => db.setShoppingGot(sb(), id, !item?.got));
-      }
+      const item = items.find((s) => s.id === id);
       setItems((prev) =>
         prev.map((s) =>
           s.id !== id ? s : s.got ? { ...s, got: false, gotBy: null, gotAt: undefined } : { ...s, got: true, gotBy: by, gotAt: at },
         ),
+      );
+      if (!live || !item) return;
+      run(
+        () => db.setShoppingGot(sb(), id, !item.got),
+        () => setItems((prev) => prev.map((s) => (s.id === id ? item : s))),
       );
     },
     deleteItem(id) {

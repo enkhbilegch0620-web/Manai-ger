@@ -14,8 +14,9 @@ export function tabsFor(user: Member, shopCount: number): Tab[] {
     { href: "/", label: "Нүүр" },
     { href: "/chores", label: "Гэрийн ажил" },
     { href: "/schedule", label: "Хуваарь" },
-    { href: "/shop", label: `Захиалга (${shopCount})` },
-    { href: "/profile", label: user.role === "parent" ? "Ажил" : "Сурагч" },
+    { href: "/shop", label: shopCount > 0 ? `Захиалга (${shopCount})` : "Захиалга" },
+    // Хэрэглэгч уншигдаж дуустал (id 0) үүрэг нь тодорхойгүй
+    { href: "/profile", label: user.id === 0 ? "Профайл" : user.role === "parent" ? "Ажил" : "Сурагч" },
   ];
 }
 
@@ -25,11 +26,11 @@ export default function AppHeader({ user, shopCount, avatarUrl }: { user: Member
 
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-white">
-      <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-3 px-3 sm:gap-6 sm:px-6">
-        <Link href={tabs[0].href} className="whitespace-nowrap text-[17px] font-extrabold sm:text-xl">
+      <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-6 px-4 md:h-16 md:flex-nowrap md:px-6">
+        <Link href={tabs[0].href} className="whitespace-nowrap py-2.5 text-[17px] font-extrabold md:py-0 md:text-xl">
           Манай гэр
         </Link>
-        <nav aria-label="Үндсэн цэс" className="flex h-full flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none]">
+        <nav aria-label="Үндсэн цэс" className="order-last -mx-4 flex h-11 w-[calc(100%+2rem)] overflow-x-auto px-1.5 [scrollbar-width:none] md:order-none md:mx-0 md:h-full md:w-auto md:flex-1 md:gap-0.5 md:px-0">
           {tabs.map((t) => {
             const active = t.href === "/" ? pathname === "/" : pathname.startsWith(t.href);
             return (
@@ -37,7 +38,7 @@ export default function AppHeader({ user, shopCount, avatarUrl }: { user: Member
                 key={t.href}
                 href={t.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex items-center whitespace-nowrap border-b-[3px] px-3 ${
+                className={`flex items-center flex-auto justify-center whitespace-nowrap border-b-[3px] px-1.5 text-[13px] md:flex-none md:px-3 md:text-sm ${
                   active ? "border-dark font-bold text-ink" : "border-transparent font-medium text-muted hover:text-ink"
                 }`}
               >
@@ -46,10 +47,10 @@ export default function AppHeader({ user, shopCount, avatarUrl }: { user: Member
             );
           })}
         </nav>
-        <div className="flex items-center gap-2 font-semibold">
+        <div className="ml-auto flex min-w-0 items-center gap-2 font-semibold">
           <Avatar name={user.name} src={avatarUrl} />
-          <span className="hidden sm:inline">{user.name}</span>
-          <LogoutButton className="ml-1 hidden whitespace-nowrap rounded-md border border-line px-2.5 py-1 text-[13px] font-semibold text-muted hover:bg-bg hover:text-ink disabled:opacity-50 md:block" />
+          <span className="max-w-[140px] truncate">{user.name}</span>
+          <LogoutButton className="ml-1 whitespace-nowrap rounded-md border border-line px-2.5 py-1 text-[13px] font-semibold text-muted hover:bg-bg hover:text-ink disabled:opacity-50" />
         </div>
       </div>
     </header>

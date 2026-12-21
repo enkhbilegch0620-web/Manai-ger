@@ -5,6 +5,7 @@
 import { forgetDemoMember, rememberDemoMember } from "@/lib/demo-member";
 import { setFirstPin } from "@/app/(auth)/login/actions";
 import { USE_MOCK, toEmail, toPassword } from "@/lib/auth-shared";
+import { OFFLINE_TEXT } from "@/lib/errors";
 import { DEMO_PIN, findMemberByUsername, type Role } from "@/lib/mock-data";
 import { createClient } from "@/lib/supabase/client";
 
@@ -43,6 +44,9 @@ export async function login(username: string, pin: string): Promise<AuthResult> 
     email: toEmail(username),
     password: toPassword(pin),
   });
+  if (error?.status === 429) return { ok: false, error: "Хэт олон удаа оролдлоо. Түр хүлээгээд дахин оролдоно уу." };
+  // 400 = нэр, PIN таарахгүй. Бусад нь холболт эсвэл серверийн алдаа тул "PIN буруу" гэж болохгүй.
+  if (error && error.status !== 400) return { ok: false, error: OFFLINE_TEXT };
   if (error || !data.user) return { ok: false, error: WRONG_PIN };
   const role = data.user.app_metadata?.role as Role | undefined;
   return { ok: true, role: role ?? "child" };

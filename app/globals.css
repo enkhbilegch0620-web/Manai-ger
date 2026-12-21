@@ -4,7 +4,7 @@
 @theme {
   --color-bg: #f4f4f5;
   --color-ink: #18181b;
-  --color-muted: #71717a;
+  --color-muted: #62626a; /* саарал дэвсгэр дээр ч уншигдах тод (WCAG 4.5:1) */
   --color-line: #d4d4d8;
   --color-soft: #e4e4e7;
   --color-dark: #27272a;
@@ -20,4 +20,13 @@ body {
   background: var(--color-bg);
   color: var(--color-ink);
   -webkit-tap-highlight-color: transparent;
+}
+
+.saving-note {
+  animation: saving-in 0.15s 0.4s ease-out both;
+}
+@keyframes saving-in {
+  from {
+    opacity: 0;
+  }
 }

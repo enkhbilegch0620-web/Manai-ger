@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import AppHeader from "@/components/AppHeader";
-import LogoutButton from "@/components/LogoutButton";
 import { ConfirmDialog, Modal, ModalFooter } from "@/components/Modal";
-import { Avatar, Button, Card, CardTitle, ErrorText, Field, Tag, buttonClass } from "@/components/ui";
+import { LoadError, PageSkeleton } from "@/components/PageState";
+import { Avatar, Button, Card, CardTitle, ErrorText, Field, Tag, linkClass } from "@/components/ui";
 import { ROLE_NAMES } from "@/lib/mock-data";
 import { STATS_DAYS, useAdmin, type AdminFamily, type AdminMember, type AdminStats } from "./useAdmin";
 
@@ -45,111 +45,112 @@ export default function AdminView() {
         </div>
       )}
 
-      <main className="mx-auto flex max-w-[960px] flex-col gap-5 px-4 pt-8 pb-16" aria-busy={loading}>
-        <Card className="flex flex-wrap items-center gap-4">
-          <Avatar name={me.name || "А"} size="lg" />
-          <div className="flex-1">
-            <div className="text-[11px] font-bold uppercase tracking-wide text-muted">Админ</div>
-            <h1 className="text-[22px] font-extrabold">{me.name || "…"}</h1>
-            <p className="text-[13px] text-muted">
-              {families.length} гэр бүл · {memberCount} гишүүн
-            </p>
-          </div>
-          <div className="flex gap-2.5">
-            <Button variant="secondary" type="button" onClick={() => setDialog({ kind: "name" })}>
-              Нэр засах
+      {(loading || admin.loadError) && (
+        <main className="mx-auto max-w-[960px] px-4 pt-6 pb-16 sm:pt-8">
+          {loading ? <PageSkeleton /> : <LoadError text={admin.loadError} onRetry={admin.retry} />}
+        </main>
+      )}
+
+      {!loading && !admin.loadError && (
+        <main className="mx-auto flex max-w-[960px] flex-col gap-5 px-4 pt-6 pb-16 sm:pt-8">
+          <Card className="flex flex-wrap items-center gap-4">
+            <Avatar name={me.name || "А"} size="lg" />
+            <div className="flex-1">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-muted">Админ</div>
+              <h1 className="text-[22px] font-extrabold">{me.name || "…"}</h1>
+              <p className="text-[13px] text-muted">
+                {families.length} гэр бүл · {memberCount} гишүүн
+              </p>
+            </div>
+            <div className="flex gap-2.5">
+              <Button variant="secondary" type="button" onClick={() => setDialog({ kind: "name" })}>
+                Нэр засах
+              </Button>
+            </div>
+          </Card>
+
+            <Card>
+              <CardTitle eyebrow="Статистик" title={`Сүүлийн ${STATS_DAYS} хоног`} />
+              {stats ? (
+                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-soft pt-4 sm:grid-cols-4">
+                  <Stat label="Ажлын гүйцэтгэл" value={stats.total.completionPct === null ? "—" : `${stats.total.completionPct}%`} note={stats.total.completionPct === null ? "хийх ажил байгаагүй" : `${stats.total.done} / ${stats.total.expected} хийсэн`} />
+                  <Stat label="Гэрийн ажил" value={stats.total.chores} note="нийт бүртгэлтэй" />
+                  <Stat label="Захиалга" value={stats.total.shoppingPending} note="одоо аваагүй" />
+                  <Stat label="PIN үүсгээгүй" value={admin.members.filter((m) => !m.hasPin).length} note="анх нэвтрээгүй эсвэл шинэчилсэн" />
+                </dl>
+              ) : (
+                <p className="mt-2 text-muted">Статистикийг уншиж чадсангүй.</p>
+              )}
+            </Card>
+
+          <div>
+            <Button type="button" onClick={() => setDialog({ kind: "family" })}>
+              + Гэр бүл нэмэх
             </Button>
-            <LogoutButton className={buttonClass("secondary")} />
           </div>
-        </Card>
 
-        {!loading && (
-          <Card>
-            <CardTitle eyebrow="Статистик" title={`Сүүлийн ${STATS_DAYS} хоног`} />
-            {stats ? (
-              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-soft pt-4 sm:grid-cols-4">
-                <Stat label="Ажлын гүйцэтгэл" value={stats.total.completionPct === null ? "—" : `${stats.total.completionPct}%`} note={stats.total.completionPct === null ? "хийх ажил байгаагүй" : `${stats.total.done} / ${stats.total.expected} хийсэн`} />
-                <Stat label="Гэрийн ажил" value={stats.total.chores} note="нийт бүртгэлтэй" />
-                <Stat label="Захиалга" value={stats.total.shoppingPending} note="одоо аваагүй" />
-                <Stat label="PIN үүсгээгүй" value={admin.members.filter((m) => !m.hasPin).length} note="анх нэвтрээгүй эсвэл шинэчилсэн" />
-              </dl>
-            ) : (
-              <p className="mt-2 text-muted">Статистикийг уншиж чадсангүй.</p>
-            )}
-          </Card>
-        )}
-
-        <div>
-          <Button type="button" onClick={() => setDialog({ kind: "family" })}>
-            + Гэр бүл нэмэх
-          </Button>
-        </div>
-
-        {loading ? (
-          <Card>
-            <p className="text-muted">Ачаалж байна…</p>
-          </Card>
-        ) : families.length === 0 ? (
-          <Card>
-            <p className="text-muted">Гэр бүл бүртгэгдээгүй байна. Эхлээд гэр бүл нэмнэ үү.</p>
-          </Card>
-        ) : (
-          families.map((f) => {
-            const list = admin.membersOf(f.id);
-            return (
-              <Card key={f.id}>
-                <div className="flex flex-wrap items-start justify-between gap-3 pb-3">
-                  <div>
-                    <div className="text-[11px] font-bold uppercase tracking-wide text-muted">Гэр бүл</div>
-                    <h2 className="mt-0.5 text-[19px] font-bold">{f.name}</h2>
-                    {stats && (
-                      <p className="mt-0.5 text-[13px] text-muted">
-                        Сүүлийн {STATS_DAYS} хоногт: {doneText(stats.byFamily[f.id])}
-                      </p>
-                    )}
+          {families.length === 0 ? (
+            <Card>
+              <p className="text-muted">Гэр бүл бүртгэгдээгүй байна. Эхлээд гэр бүл нэмнэ үү.</p>
+            </Card>
+          ) : (
+            families.map((f) => {
+              const list = admin.membersOf(f.id);
+              return (
+                <Card key={f.id}>
+                  <div className="flex flex-wrap items-start justify-between gap-3 pb-3">
+                    <div>
+                      <div className="text-[11px] font-bold uppercase tracking-wide text-muted">Гэр бүл</div>
+                      <h2 className="mt-0.5 text-[19px] font-bold">{f.name}</h2>
+                      {stats && (
+                        <p className="mt-0.5 text-[13px] text-muted">
+                          Сүүлийн {STATS_DAYS} хоногт: {doneText(stats.byFamily[f.id])}
+                        </p>
+                      )}
+                    </div>
+                    <Button variant="secondary" type="button" className="h-9 px-3 text-[13px]" onClick={() => setDialog({ kind: "member", family: f })}>
+                      + Гишүүн үүсгэх
+                    </Button>
                   </div>
-                  <Button variant="secondary" type="button" className="h-9 px-3 text-[13px]" onClick={() => setDialog({ kind: "member", family: f })}>
-                    + Гишүүн үүсгэх
-                  </Button>
-                </div>
-                <ul className="divide-y divide-soft border-t border-soft">
-                  {list.length === 0 && <li className="py-3 text-muted">Гишүүн алга.</li>}
-                  {list.map((m) => (
-                    <li key={m.id} className="flex flex-wrap items-center gap-3 py-2.5">
-                      <Avatar name={m.name} />
-                      <div className="min-w-[140px] flex-1">
-                        <div className="font-semibold">{m.name}</div>
-                        <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
-                          <span>{ROLE_NAMES[m.role]}</span>
-                          <span>·</span>
-                          <span className="font-mono text-[12px]">{m.username}</span>
-                          {!m.hasPin && <Tag>PIN үүсгээгүй</Tag>}
+                  <ul className="divide-y divide-soft border-t border-soft">
+                    {list.length === 0 && <li className="py-3 text-muted">Гишүүн алга.</li>}
+                    {list.map((m) => (
+                      <li key={m.id} className="flex flex-wrap items-center gap-3 py-2.5">
+                        <Avatar name={m.name} />
+                        <div className="min-w-[140px] flex-1">
+                          <div className="font-semibold">{m.name}</div>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted">
+                            <span>{ROLE_NAMES[m.role]}</span>
+                            <span>·</span>
+                            <span className="font-mono text-[12px]">{m.username}</span>
+                            {!m.hasPin && <Tag>PIN үүсгээгүй</Tag>}
+                          </div>
                         </div>
-                      </div>
-                      <div className="flex gap-4">
-                        <button type="button" onClick={() => setDialog({ kind: "role", member: m })} className="text-[13px] font-semibold hover:underline">
-                          Үүрэг солих
-                        </button>
-                        <button
-                          type="button"
-                          disabled={!m.hasPin}
-                          onClick={() => setDialog({ kind: "pin", member: m })}
-                          className="text-[13px] font-semibold hover:underline disabled:text-muted disabled:no-underline"
-                        >
-                          PIN шинэчлэх
-                        </button>
-                        <button type="button" onClick={() => setDialog({ kind: "delete", member: m })} className="text-[13px] font-semibold text-danger hover:underline">
-                          Устгах
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            );
-          })
-        )}
-      </main>
+                        <div className="flex gap-4">
+                          <button type="button" onClick={() => setDialog({ kind: "role", member: m })} className={linkClass}>
+                            Үүрэг солих
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!m.hasPin}
+                            onClick={() => setDialog({ kind: "pin", member: m })}
+                            className={`${linkClass} disabled:cursor-default disabled:text-muted disabled:no-underline`}
+                          >
+                            PIN шинэчлэх
+                          </button>
+                          <button type="button" onClick={() => setDialog({ kind: "delete", member: m })} className={`${linkClass} text-danger`}>
+                            Устгах
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              );
+            })
+          )}
+        </main>
+      )}
 
       {dialog?.kind === "name" && <NameDialog current={me.name} onSave={admin.rename} onClose={close} />}
       {dialog?.kind === "family" && <FamilyDialog onSave={admin.addFamily} onClose={close} />}

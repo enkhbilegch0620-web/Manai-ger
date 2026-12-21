@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/Modal";
-import { Button, Card } from "@/components/ui";
+import { Button, Card, PageTitle, inputClass, linkClass } from "@/components/ui";
 import { type ShoppingItem } from "@/lib/mock-data";
 import { useStore, type ShopFilter } from "@/lib/store";
 import { nowHM } from "@/lib/useToday";
@@ -91,10 +91,7 @@ export default function ShopView() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-[26px] leading-tight font-extrabold sm:text-[32px]">Захиалга</h1>
-        <p className="mt-1 text-muted">Гэр бүлийн дэлгүүрийн жагсаалт</p>
-      </div>
+      <PageTitle sub="Гэр бүлийн дэлгүүрийн жагсаалт">Захиалга</PageTitle>
 
       <Card>
         <form onSubmit={add} className="grid grid-cols-[1fr_100px] items-end gap-3 sm:grid-cols-[1fr_180px_auto]">
@@ -108,7 +105,7 @@ export default function ShopView() {
               name="text"
               placeholder="Жишээ нь: Сүү"
               autoComplete="off"
-              className="h-10 w-full rounded-md border border-line bg-white px-3 text-base placeholder:text-muted focus:outline-2 focus:outline-dark"
+              className={inputClass}
             />
           </div>
           <div>
@@ -120,7 +117,7 @@ export default function ShopView() {
               name="qty"
               placeholder="2 л"
               autoComplete="off"
-              className="h-10 w-full rounded-md border border-line bg-white px-3 text-base placeholder:text-muted focus:outline-2 focus:outline-dark"
+              className={inputClass}
             />
           </div>
           <Button type="submit" className="col-span-2 h-10 sm:col-span-1">
@@ -138,8 +135,8 @@ export default function ShopView() {
         </div>
       </div>
 
-      <div role="search" className="flex flex-wrap items-end gap-3">
-        <div className="min-w-[200px] flex-1">
+      <div role="search" className="grid grid-cols-[1fr_120px] items-end gap-3 sm:grid-cols-[1fr_140px_auto]">
+        <div>
           <label htmlFor="shop-q" className="mb-1.5 block text-[13px] font-semibold">
             Хайх
           </label>
@@ -150,7 +147,7 @@ export default function ShopView() {
             onChange={(e) => setQ(e.target.value)}
             placeholder="Барааны нэрээр хайх"
             autoComplete="off"
-            className="h-10 w-full rounded-md border border-line bg-white px-3 text-base placeholder:text-muted focus:outline-2 focus:outline-dark"
+            className={inputClass}
           />
         </div>
         <div>
@@ -161,7 +158,7 @@ export default function ShopView() {
             id="shop-by"
             value={orderedBy ?? ""}
             onChange={(e) => setOrderedBy(e.target.value === "" ? null : Number(e.target.value))}
-            className="h-10 rounded-md border border-line bg-white px-3 text-base focus:outline-2 focus:outline-dark"
+            className={inputClass}
           >
             <option value="">Бүгд</option>
             {family.map((m) => (
@@ -171,14 +168,14 @@ export default function ShopView() {
             ))}
           </select>
         </div>
-        <div role="group" aria-label="Төлөв" className="flex h-10 overflow-hidden rounded-md border border-line bg-white">
+        <div role="group" aria-label="Төлөв" className="col-span-2 flex h-10 overflow-hidden sm:col-span-1 rounded-md border border-line bg-white">
           {STATUSES.map(([value, label]) => (
             <button
               key={value}
               type="button"
               aria-pressed={status === value}
               onClick={() => setStatus(value)}
-              className={`px-3.5 text-[13px] font-semibold ${status === value ? "bg-dark text-white" : "hover:bg-bg"}`}
+              className={`flex-1 px-3.5 text-[13px] font-semibold ${status === value ? "bg-dark text-white" : "hover:bg-bg"}`}
             >
               {label}
             </button>
@@ -196,28 +193,30 @@ export default function ShopView() {
 
       <Card className="py-1.5!">
         <ul className="divide-y divide-soft">
-          {items.length === 0 && <li className="py-3 text-muted">Жагсаалт хоосон байна.</li>}
+          {items.length === 0 && <li className="py-3 text-muted">Жагсаалт хоосон байна. Авах зүйлээ дээр бичээд «Захих» дарна уу.</li>}
           {items.length > 0 && visible.length === 0 && <li className="py-3 text-muted">Хайлтад тохирох бараа олдсонгүй.</li>}
           {visible.map((s) => (
-            <li key={s.id} className="flex items-center gap-3 py-3">
-              <input
-                type="checkbox"
-                checked={s.got}
-                onChange={() => store.toggleGot(s.id, user.id, nowHM())}
-                aria-label={`${s.text} авсан`}
-                className="size-[18px] shrink-0 cursor-pointer accent-dark"
-              />
-              <div className="min-w-0 flex-1">
-                <div>
-                  <span className={`font-semibold ${s.got ? "text-muted line-through" : ""}`}>{s.text}</span>
-                  {s.qty && <span className="ml-2 text-[13px] text-muted">{s.qty}</span>}
+            <li key={s.id} className="flex items-center gap-3">
+              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3">
+                <input
+                  type="checkbox"
+                  checked={s.got}
+                  onChange={() => store.toggleGot(s.id, user.id, nowHM())}
+                  aria-label={`${s.text} авсан`}
+                  className="size-[18px] shrink-0 cursor-pointer accent-dark"
+                />
+                <div className="min-w-0 flex-1">
+                  <div>
+                    <span className={`font-semibold ${s.got ? "text-muted line-through" : ""}`}>{s.text}</span>
+                    {s.qty && <span className="ml-2 text-[13px] text-muted">{s.qty}</span>}
+                  </div>
+                  <div className="text-xs text-muted">
+                    {s.got ? `${memberName(s.gotBy ?? null)} авсан${s.gotAt ? ` · ${s.gotAt}` : ""}` : `${memberName(s.orderedBy)} захисан`}
+                  </div>
                 </div>
-                <div className="text-xs text-muted">
-                  {s.got ? `${memberName(s.gotBy ?? null)} авсан${s.gotAt ? ` · ${s.gotAt}` : ""}` : `${memberName(s.orderedBy)} захисан`}
-                </div>
-              </div>
+              </label>
               {!s.got && canDelete(s) && (
-                <button type="button" onClick={() => setDialog({ kind: "delete", item: s })} className="text-[13px] font-semibold text-danger hover:underline">
+                <button type="button" onClick={() => setDialog({ kind: "delete", item: s })} className={`${linkClass} text-danger`}>
                   Устгах
                 </button>
               )}

@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Button, ErrorText } from "@/components/ui";
+import { Button, ErrorText, inputClass } from "@/components/ui";
 import { checkName, createPin, login, type Role } from "@/lib/auth-api";
 import { PIN_RE, USE_MOCK } from "@/lib/auth-shared";
 
@@ -10,9 +10,6 @@ import { PIN_RE, USE_MOCK } from "@/lib/auth-shared";
 //   1. Нэр оруулах → 2а. PIN оруулах эсвэл 2б. PIN үүсгэх (анх удаа)
 // Логик: Гишүүн 3 · Харагдац: Figma (Гишүүн 1)
 type Step = "name" | "pin" | "create";
-
-const inputClass =
-  "h-10 w-full rounded-md border border-line bg-white px-3 text-base placeholder:text-muted focus:outline-2 focus:outline-dark";
 
 function PinDots({ length }: { length: number }) {
   return (
