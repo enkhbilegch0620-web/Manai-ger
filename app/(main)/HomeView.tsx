@@ -51,9 +51,11 @@ function ChorePhoto({ choreId, offset, title, canEdit }: { choreId: number; offs
   );
 }
 
+/** Нүүр хуудас (UC03, UC04): сонгосон өдрийн гэрийн ажил, авах зүйлс, өөрийн төлөвлөгөө */
 export default function HomeView() {
   const today = useToday();
   const [addingPlan, setAddingPlan] = useState(false);
+  // Сонгосон өдөр: 0 = өнөөдөр, 1 = маргааш … 6
   const [offset, setOffset] = useState(0);
   const store = useStore();
   const { user, memberName, plans } = store;
@@ -63,17 +65,24 @@ export default function HomeView() {
   const day = addDays(today, offset);
   const wd = weekdayOf(day);
   const family = store.members.filter((m) => m.familyId === user.familyId);
+  // Тухайн өдрийн ажлууд: хийгээгүй нь эхэнд, дараа нь минийх эхэнд
   const list = choresOn(store.chores, offset, wd, family)
     .map((c) => ({ c, by: store.doneBy[`${c.id}|${offset}`] }))
     .sort((a, b) => Number(!!a.by) - Number(!!b.by) || Number(b.c.memberId === user.id) - Number(a.c.memberId === user.id));
+  // Гэр бүлийн үлдсэн ажлын тоо
   const left = list.filter((x) => !x.by).length;
+  // Надад оноосон ажлууд ба үүнээс үлдсэн нь
   const mine = list.filter((x) => x.c.memberId === user.id);
   const mineLeft = mine.filter((x) => !x.by);
+  // Аваагүй байгаа бараанууд
   const items = store.items.filter((s) => !s.got);
+  // Энэ өдрийн миний төлөвлөгөө, цагаар эрэмбэлсэн
   const myPlans = plans.filter((p) => p.memberId === user.id && p.dayOffset === offset).sort((a, b) => a.from.localeCompare(b.from));
   const isToday = offset === 0;
 
+  // Ажлын чагт дарах: хийсэн / болиулах
   const toggleChore = (id: number) => store.toggleDone(id, offset, user.id);
+  // Барааны чагт дарах: авсан гэж тэмдэглэнэ, жагсаалтаас алга болно
   const markGot = (id: number) => store.toggleGot(id, user.id, nowHM());
 
   return (
@@ -85,6 +94,7 @@ export default function HomeView() {
         {isToday ? "Өнөөдрийн" : `${WEEKDAYS[wd - 1]} гарагийн`} гэр бүлийн өдөр
       </PageTitle>
 
+      {/* Өнөөдрөөс эхлэх 7 өдрийн товч */}
       <div role="group" aria-label="Өдөр сонгох" className="mt-5 mb-6 flex flex-wrap gap-2">
         {Array.from({ length: 7 }, (_, i) => {
           const d = addDays(today, i);

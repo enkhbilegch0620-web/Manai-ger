@@ -6,10 +6,12 @@ import { ErrorText, Field } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { addDays, offsetFromISO, toISODate } from "@/lib/useToday";
 
+/** Тарсны дараах ажил нэмэх цонх (Нүүр, Профайл). offset = анх сонгогдсон өдөр, өнөөдрөөс хэд хоногийн дараа */
 export default function PlanDialog({ today, offset = 0, onClose }: { today: Date; offset?: number; onClose: () => void }) {
   const { addPlan } = useStore();
   const [error, setError] = useState("");
 
+  // «Нэмэх» дарахад: талбаруудыг шалгаад (Дүрэм 13) төлөвлөгөөг хадгална
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);

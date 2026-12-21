@@ -11,8 +11,10 @@ import { createClient } from "@/lib/supabase/client";
 
 export type { Role };
 
+// Нэр шалгасны үр дүн: олдоогүй, PIN-тэй, PIN үүсгээгүй
 export type NameCheck = { status: "not_found" } | { status: "has_pin"; name: string } | { status: "needs_pin"; name: string };
 
+// Нэвтрэх оролдлогын үр дүн: амжилттай бол үүрэг, үгүй бол алдааны бичвэр
 export type AuthResult = { ok: true; role: Role } | { ok: false; error: string };
 
 const WRONG_PIN = "PIN код буруу байна.";

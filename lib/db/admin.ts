@@ -18,6 +18,7 @@ import { DbError, type ISODate } from "@/lib/db/queries";
 
 type PgError = { message: string; code?: string } | null;
 
+/** Хариунаас өгөгдлийг авна. Алдаатай бол шиднэ */
 function unwrap<T>(res: { data: unknown; error: PgError }): T {
   if (res.error) throw new DbError(res.error.message, res.error.code);
   return res.data as T;

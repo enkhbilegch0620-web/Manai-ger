@@ -1,6 +1,7 @@
 // ЖИШЭЭ ӨГӨГДӨЛ — хуудсуудын харагдацыг Supabase холбогдохоос өмнө турших зориулалттай.
 // TODO(Гишүүн 2, 3): эдгээрийг Supabase-ийн хүснэгтүүдээс уншдаг болгоно.
 
+// Үүрэг: админ, эцэг эх, хүүхэд
 export type Role = "admin" | "parent" | "child";
 
 export type Member = {
@@ -32,15 +33,19 @@ export type ShoppingItem = {
   gotAt?: string; // "17:40"
 };
 
+// Тарсны дараах ажил. dayOffset = өнөөдрөөс хэд хоногийн дараа
 export type Plan = { id: number; memberId: number; dayOffset: number; from: string; to: string; text: string };
 
+// Сурагчийн нэг хичээл
 export type SchoolLesson = { name: string; start: string; end: string; room: string; teacher: string };
 
+// Нэг гарагийн хуваарь: амралт, ажил эсвэл сургууль (хичээлүүдтэй)
 export type DaySchedule =
   | { place: "off" }
   | { place: "work"; start: string; end: string }
   | { place: "school"; start: string; end: string; lessons: SchoolLesson[] };
 
+/** Тарах цаг. Сурагч оруулаагүй бол сүүлийн хичээлийн дуусах цаг (Дүрэм 11) */
 export function finishTime(day?: DaySchedule) {
   if (!day || day.place === "off") return "";
   if (day.end || day.place === "work") return day.end;
@@ -89,6 +94,7 @@ export const plans: Plan[] = [
   { id: 33, memberId: 2, dayOffset: 2, from: "19:00", to: "", text: "Эцэг эхийн хурал" },
 ];
 
+// Ажилтай хүний жишээ 7 хоног
 const workWeek: Record<number, DaySchedule> = {
   1: { place: "work", start: "09:00", end: "18:00" },
   2: { place: "work", start: "09:00", end: "18:00" },
@@ -98,6 +104,7 @@ const workWeek: Record<number, DaySchedule> = {
   6: { place: "off" },
   7: { place: "off" },
 };
+// Сурагчийн жишээ 7 хоног
 const schoolWeek: Record<number, DaySchedule> = {
   1: { place: "school", start: "08:00", end: "", lessons: [
     { name: "Математик", start: "08:00", end: "09:20", room: "301", teacher: "Сарнай" },
@@ -123,6 +130,7 @@ const schoolWeek: Record<number, DaySchedule> = {
   6: { place: "off" },
 };
 
+// Гишүүний id → гараг → хуваарь
 export const schedules: Record<number, Record<number, DaySchedule>> = { 2: workWeek, 4: schoolWeek, 5: schoolWeek };
 
 /* ---------- Туслах функцууд ---------- */
@@ -132,10 +140,14 @@ export const ROLE_NAMES: Record<Role, string> = { admin: "Админ", parent: "
 
 /** 1 = Даваа ... 7 = Ням */
 export const weekdayOf = (d: Date) => ((d.getDay() + 6) % 7) + 1;
+/** Гишүүний id → нэр */
 export const memberName = (id: number | null) => members.find((m) => m.id === id)?.name ?? "—";
+/** Гэр бүлийн id → нэр */
 export const familyName = (id: number | null) => families.find((f) => f.id === id)?.name ?? "";
+/** Нэрийн эхний 2 үсэг */
 export const initials = (name: string) => name.slice(0, 2).toUpperCase();
 
+/** Жишээ гишүүнийг нэвтрэх нэрээр нь хайна */
 export function findMemberByUsername(username: string) {
   const n = username.trim().toLowerCase();
   return members.find((m) => m.username === n) ?? null;
@@ -165,4 +177,5 @@ export function freqText(c: Chore, today: Date | null) {
   return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")} · нэг удаа`;
 }
 
+/** PIN 4–8 оронтой тоо эсэх (Дүрэм 3) */
 export const isValidPin = (pin: string) => /^\d{4,8}$/.test(pin);

@@ -7,13 +7,16 @@ import { useSyncExternalStore } from "react";
 const noopSubscribe = () => () => {};
 const todayKey = () => new Date().toDateString();
 
+/** Өнөөдрийн огноо. Сервер дээр null тул хуудас эхлээд ачаалж буй төлөвөө харуулна */
 export function useToday() {
   const key = useSyncExternalStore(noopSubscribe, todayKey, () => "");
   return key ? new Date(key) : null;
 }
 
+/** Огноон дээр n өдөр нэмнэ (хасах утга = өмнөх өдрүүд) */
 export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
+/** Огноо → "2026-12-21" (хөтчийн цагаар) */
 export const toISODate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -26,6 +29,7 @@ export function offsetFromISO(value: string, today: Date) {
   return Math.round((d.getTime() - today.getTime()) / 86_400_000);
 }
 
+/** Одоогийн цаг "17:40" */
 export const nowHM = () => {
   const d = new Date();
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;

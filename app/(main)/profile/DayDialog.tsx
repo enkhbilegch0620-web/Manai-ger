@@ -6,25 +6,31 @@ import { Button, ErrorText, Field } from "@/components/ui";
 import { WEEKDAYS, type DaySchedule, type Member, type SchoolLesson } from "@/lib/mock-data";
 import { useStore } from "@/lib/store";
 
+// «+ Хичээл нэмэх» дарахад нэмэгдэх хоосон мөр
 const emptyLesson: SchoolLesson = { name: "", start: "", end: "", room: "", teacher: "" };
 
 /** member өгвөл өөрийнхөө оронд тэр гишүүний хуваарийг оруулна (анх нэвтрээгүй гишүүн, Дүрэм 14). */
 export default function DayDialog({ weekday, member, onClose }: { weekday: number; member?: Member; onClose: () => void }) {
   const { user, schedules, saveDay } = useStore();
+  // Хэний хуваарийг засаж байгаа: өөрийн эсвэл анх нэвтрээгүй гишүүний
   const target = member ?? user;
   const day: DaySchedule | undefined = schedules[target.id]?.[weekday];
   const child = target.role === "child";
+  // Маягтын утгууд: хадгалсан хуваариар эхэлнэ
   const [rest, setRest] = useState(day?.place === "off");
   const [start, setStart] = useState(day && day.place !== "off" ? day.start : "");
   const [end, setEnd] = useState(day && day.place !== "off" ? day.end : "");
   const [lessons, setLessons] = useState(() => (day?.place === "school" ? day.lessons : []).map((lesson, key) => ({ ...lesson, key })));
+  // Хичээлийн мөр бүрийн давтагдашгүй дугаар (хасахад бусад мөр холилдохгүй)
   const nextKey = useRef(lessons.length);
   const [error, setError] = useState("");
 
+  // Нэг хичээлийн нэг талбарыг өөрчилнө
   function updateLesson(key: number, field: keyof SchoolLesson, value: string) {
     setLessons((prev) => prev.map((row) => row.key === key ? { ...row, [field]: value } : row));
   }
 
+  // «Хадгалах» дарахад: цагийн дараалал, тарах цаг, хичээлийг шалгаад (Дүрэм 11, 12) хадгална
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (rest) {

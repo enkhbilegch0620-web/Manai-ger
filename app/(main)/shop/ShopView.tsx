@@ -9,6 +9,7 @@ import { nowHM } from "@/lib/useToday";
 
 type Dialog = { kind: "delete"; item: ShoppingItem } | { kind: "clear" } | null;
 
+// Төлвийн шүүлтүүрийн товчнууд
 const STATUSES: [ShopFilter["status"], string][] = [
   ["all", "Бүгд"],
   ["pending", "Аваагүй"],
@@ -41,6 +42,7 @@ export default function ShopView() {
     }
   }
 
+  // Бичихээ 250 мс зогсоосны дараа хайна. stale: хоцорч ирсэн хуучин хариуг хаяна
   useEffect(() => {
     if (!filtering) return;
     let stale = false;
@@ -64,12 +66,15 @@ export default function ShopView() {
   }, [filtering, q, status, orderedBy, findItems]);
 
   const family = members.filter((m) => m.familyId === user.familyId);
+  // Аваагүй бараа эхэнд, авсан нь доор
   const items = [...store.items].sort((a, b) => Number(a.got) - Number(b.got));
+  // Шүүлтүүрт тохирсон бараанууд
   const visible = items.filter((s) => !filtering || !found || found.has(s.id));
   const gotCount = items.filter((s) => s.got).length;
   // Дүрэм: захиалгыг захисан хүн эсвэл эцэг эх устгана (03_rls.sql shopping_delete)
   const canDelete = (s: ShoppingItem) => s.orderedBy === user.id || user.role === "parent";
   const close = () => setDialog(null);
+  // «Шүүлтүүр арилгах» дарахад
   const clearFilters = () => {
     setQ("");
     setStatus("all");
@@ -77,6 +82,7 @@ export default function ShopView() {
     setFound(null);
   };
 
+  // «Захих» дарахад: бараа нэмээд, дараагийнхыг бичихэд бэлэн болгоно
   function add(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;

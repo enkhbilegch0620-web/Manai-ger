@@ -8,6 +8,7 @@ import { Avatar, Button, Card, CardTitle, ErrorText, Field, Tag, linkClass } fro
 import { ROLE_NAMES } from "@/lib/mock-data";
 import { STATS_DAYS, useAdmin, type AdminFamily, type AdminMember, type AdminStats } from "./useAdmin";
 
+// Нээлттэй цонх: нэр засах, гэр бүл, гишүүн нэмэх, үүрэг, PIN, устгах
 type Dialog =
   | { kind: "name" }
   | { kind: "family" }
@@ -17,6 +18,7 @@ type Dialog =
   | { kind: "delete"; member: AdminMember }
   | null;
 
+// Солих үүрэг: эцэг эх ↔ хүүхэд
 const otherRole = (m: AdminMember) => (m.role === "parent" ? "child" : "parent");
 
 /** "19 / 26 ажил (73%)" */
@@ -192,6 +194,7 @@ export default function AdminView() {
   );
 }
 
+/** Статистикийн нэг үзүүлэлт: нэр, том тоо, тайлбар */
 function Stat({ label, value, note }: { label: string; value: string | number; note: string }) {
   return (
     <div>
@@ -204,6 +207,7 @@ function Stat({ label, value, note }: { label: string; value: string | number; n
   );
 }
 
+/** Админ өөрийн нэрийг засах цонх */
 function NameDialog({ current, onSave, onClose }: { current: string; onSave: (name: string) => void; onClose: () => void }) {
   const [error, setError] = useState("");
   return (
@@ -228,6 +232,7 @@ function NameDialog({ current, onSave, onClose }: { current: string; onSave: (na
   );
 }
 
+/** Гэр бүл нэмэх цонх (UC08). Алдаа гарвал цонх хаагдахгүй, шалтгааныг харуулна */
 function FamilyDialog({ onSave, onClose }: { onSave: (name: string) => Promise<string>; onClose: () => void }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -255,6 +260,7 @@ function FamilyDialog({ onSave, onClose }: { onSave: (name: string) => Promise<s
   );
 }
 
+/** Гишүүн үүсгэх цонх (UC09): нэр, нэвтрэх нэр, үүрэг */
 function MemberDialog({
   family,
   onSave,

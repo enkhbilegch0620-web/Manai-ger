@@ -9,8 +9,10 @@ import { useStore, type ChoreFilter } from "@/lib/store";
 import { useToday } from "@/lib/useToday";
 import ChoreDialog from "./ChoreDialog";
 
+// Нээлттэй цонх: ажил өгөх, засах, устгах эсвэл байхгүй
 type Dialog = { kind: "create"; preselect?: number } | { kind: "edit"; chore: Chore } | { kind: "delete"; chore: Chore } | null;
 
+// Давтамжийн шүүлтүүрийн сонголтууд
 const MODES: [Chore["mode"], string][] = [
   ["daily", "Өдөр бүр"],
   ["weekly", "Гарагаар"],
@@ -24,6 +26,7 @@ export default function ChoresView() {
   const today = useToday();
   const store = useStore();
   const { user, members, findChores } = store;
+  // Зөвхөн эцэг эх ажил өгч, засаж, устгана (Дүрэм 8)
   const parent = user.role === "parent";
   const [dialog, setDialog] = useState<Dialog>(null);
 
@@ -45,6 +48,7 @@ export default function ChoresView() {
     }
   }
 
+  // Хайлт, шүүлтүүр өөрчлөгдөх бүрт хайна. stale: хоцорч ирсэн хуучин хариуг хаяна
   useEffect(() => {
     if (!filtering) return;
     let stale = false;
@@ -68,7 +72,9 @@ export default function ChoresView() {
     };
   }, [filtering, q, memberFilter, modeFilter, findChores]);
 
+  // Ажил шүүлтүүрт тохирч байгаа эсэх
   const shown = (c: Chore) => !filtering || !found || found.has(c.id);
+  // «Шүүлтүүр арилгах» дарахад
   const clearFilters = () => {
     setQ("");
     setMemberFilter(null);
@@ -76,6 +82,7 @@ export default function ChoresView() {
     setFound(null);
   };
 
+  // Гэр бүлийн гишүүд, тэдний ажлууд, хэнд ч оноогоогүй ажлууд
   const family = members.filter((m) => m.familyId === user.familyId);
   const familyIds = new Set(family.map((m) => m.id));
   const familyChores = store.chores.filter((c) => c.memberId === null || familyIds.has(c.memberId));
@@ -86,6 +93,7 @@ export default function ChoresView() {
   );
   const close = () => setDialog(null);
 
+  // Нэг ажлын мөр: нэр, давтамж, эцэг эхэд «Засах», «Устгах»
   const row = (c: Chore) => (
     <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
       <span className="min-w-0 flex-1 font-semibold">{c.title}</span>

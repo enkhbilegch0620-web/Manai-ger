@@ -10,6 +10,7 @@ import { REPORT_DAYS, buildReport, type DoneMap, type ReportCell } from "@/lib/r
 import { useStore } from "@/lib/store";
 import { addDays, useToday } from "@/lib/useToday";
 
+// Төлөвийн бичвэр (хулгана аваачих, дэлгэц уншигчид)
 const STATE_TEXT: Record<ReportCell["state"], string> = {
   done: "хийсэн",
   missed: "хийгээгүй",
@@ -17,17 +18,21 @@ const STATE_TEXT: Record<ReportCell["state"], string> = {
   none: "энэ өдөр байгаагүй",
 };
 
+// "12 сарын 21" хэлбэрийн огноо
 const dateText = (d: Date) => `${d.getMonth() + 1} сарын ${d.getDate()}`;
 
 // 7 хоногийн тайлан (6-р долоо хоног): гэр бүлийн гишүүн бүр юу хийснийг нэгтгэж, хэвлэж эсвэл PDF болгож болно.
 export default function ReportView() {
   const today = useToday();
   const { user, members, chores, avatars, memberName, loadDone } = useStore();
+  // Тайлангийн сүүлийн өдөр: 0 = өнөөдөр, -7 = өмнөх 7 хоног
   const [end, setEnd] = useState(0);
+  // «Дахин оролдох» дарах бүрт нэмэгдэж, дахин уншуулна
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ end: number; done: DoneMap } | null>(null);
   const [error, setError] = useState("");
 
+  // Сонгосон 7 хоногийн хийсэн ажлуудыг уншина. stale: хурдан гүйлгэхэд хуучин хариуг хаяна
   useEffect(() => {
     let stale = false;
     loadDone(end - REPORT_DAYS + 1, end)
@@ -46,12 +51,14 @@ export default function ReportView() {
 
   if (!today) return <PageSkeleton />;
 
+  // «Өмнөх», «Дараах» товч
   const go = (step: number) => {
     setError("");
     setEnd(end + step);
   };
   const family = members.filter((m) => m.familyId === user.familyId);
   const from = addDays(today, end - REPORT_DAYS + 1);
+  // Уншсан өгөгдлөөс тайланг тооцно (lib/report.ts)
   const report = result?.end === end ? buildReport(chores, family, result.done, today, end) : null;
 
   return (
@@ -213,6 +220,7 @@ export default function ReportView() {
   );
 }
 
+/** Дээд хэсгийн нэг том тоо: гүйцэтгэл, хийсэн, хийгээгүй */
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
     <div>

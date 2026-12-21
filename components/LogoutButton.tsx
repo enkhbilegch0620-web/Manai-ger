@@ -9,6 +9,7 @@ export default function LogoutButton({ className }: { className: string }) {
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
 
+  // «Гарах» дарахад: session устгана. Холболт тасарсан ч /login руу заавал шилжинэ
   async function signOut() {
     setLeaving(true);
     try {

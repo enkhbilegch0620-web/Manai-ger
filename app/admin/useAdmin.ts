@@ -25,11 +25,14 @@ export type AdminStats = Pick<adminDb.AdminOverview, "chores" | "expected" | "do
 type Stats = { total: AdminStats; byFamily: Record<number, AdminStats> };
 
 export const STATS_DAYS = 7;
+// Нэвтрэх нэрийн дүрэм: 3–30 тэмдэгт, жижиг латин үсэг, тоо, _ ба .
 export const USERNAME_RE = /^[a-z0-9_.]{3,30}$/;
 
+// Том жижиг үсэг, хоосон зайг үл тоон хоёр нэрийг харьцуулна
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 const mockAdmin = mockMembers.find((m) => m.role === "admin")!;
+// Жишээ гишүүнийг админы хуудасны хэлбэрт хувиргана
 const toAdminMember = (m: (typeof mockMembers)[number]): AdminMember => ({
   id: String(m.id), username: m.username, name: m.name, role: m.role, familyId: m.familyId, hasPin: m.hasPin,
 });
@@ -45,15 +48,18 @@ const mockTotal: AdminStats = {
 };
 const mockStats: Stats = { total: mockTotal, byFamily: { 1: mockTotal } };
 
+/** Нийт ба гэр бүл тус бүрийн статистикийг Supabase-ээс уншина */
 async function loadStats(client: ReturnType<typeof createClient>): Promise<Stats> {
   const [total, perFamily] = await Promise.all([adminDb.getAdminOverview(client, STATS_DAYS), adminDb.getFamilyStats(client, STATS_DAYS)]);
   return { total, byFamily: Object.fromEntries(perFamily.map((s) => [s.familyId, s])) };
 }
 
+/** Админ хуудасны бүх өгөгдөл, үйлдэл. AdminView.tsx үүнийг л дуудна */
 export function useAdmin() {
   const live = !USE_MOCK;
   const router = useRouter();
   const sbRef = useRef<ReturnType<typeof createClient> | null>(null);
+  // Supabase client-ийг анх хэрэг болоход нэг удаа үүсгэнэ
   const sb = () => (sbRef.current ??= createClient());
 
   const [me, setMe] = useState<AdminMember>(live ? { id: "", username: "", name: "", role: "admin", familyId: null, hasPin: true } : toAdminMember(mockAdmin));
@@ -66,6 +72,7 @@ export function useAdmin() {
   const loadedRef = useRef(false);
   const [error, setError] = useState("");
 
+  // Гэр бүл, гишүүд, статистикийг дахин уншина. Админ биш бол буцаана
   const reload = useCallback(async () => {
     const client = (sbRef.current ??= createClient());
     try {
@@ -123,12 +130,15 @@ export function useAdmin() {
 
   return {
     live, loading, loadError, error, me, families, members, stats,
+    // Алдааны мессежийг хаах
     clearError: () => setError(""),
+    // «Дахин оролдох» товч
     retry() {
       setLoadError("");
       setLoading(true);
       void reload();
     },
+    // Нэг гэр бүлийн гишүүд
     membersOf: (familyId: number) => members.filter((m) => m.familyId === familyId),
 
     /** Шинэ гэр бүл. Алдааны мессеж буцаана (хоосон бол амжилттай). */
@@ -176,6 +186,7 @@ export function useAdmin() {
       setMembers((prev) => prev.filter((m) => m.id !== id));
     },
 
+    /** Админ өөрийн нэрийг солих */
     rename(name: string) {
       const n = name.trim();
       setMe((prev) => ({ ...prev, name: n }));
